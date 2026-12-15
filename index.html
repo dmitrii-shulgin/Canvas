@@ -1,0 +1,2571 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FlowCanvas — Доска для схем</title>
+  <style>
+    :root {
+      --bg-canvas: #1e1e1e;
+      --bg-panel: rgba(44, 44, 44, 0.92);
+      --bg-panel-hover: #383838;
+      --bg-input: #232323;
+      --border-panel: #3c3c3c;
+      --border-subtle: #333333;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.22);
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
+      --danger: #f43f5e;
+      --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --radius-panel: 10px;
+      --radius-btn: 7px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    canvas#board {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Плавающие панели в стиле Figma */
+    .panel {
+      position: fixed;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: var(--radius-panel);
+      box-shadow: var(--shadow-float);
+      z-index: 20;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    /* Верхняя левая панель проекта */
+    .top-left-bar {
+      top: 12px;
+      left: 12px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 8px 4px 4px;
+      font-weight: 600;
+      font-size: 13px;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .brand-logo {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 20px;
+      background: var(--border-panel);
+      margin: 0 3px;
+    }
+
+    /* Верхняя центральная панель инструментов */
+    .toolbar-center {
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 5px;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .toolbar-center::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tool-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+      flex-shrink: 0;
+    }
+
+    .tool-btn:hover {
+      background: var(--bg-panel-hover);
+      color: var(--text-primary);
+    }
+
+    .tool-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .tool-btn .shortcut {
+      position: absolute;
+      bottom: 2px;
+      right: 3px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      line-height: 1;
+      opacity: 0.65;
+      pointer-events: none;
+    }
+
+    .tool-btn.active .shortcut {
+      opacity: 0.9;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: var(--radius-btn);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover:not(:disabled) {
+      background: var(--bg-panel-hover);
+      color: var(--text-primary);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .icon-btn.danger:hover:not(:disabled) {
+      background: rgba(244, 63, 94, 0.18);
+      color: var(--danger);
+    }
+
+    /* Правая панель инспектора свойств */
+    .inspector-panel {
+      top: 60px;
+      right: 12px;
+      width: 232px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100vh - 124px);
+      overflow-y: auto;
+    }
+
+    .inspector-panel::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .inspector-panel::-webkit-scrollbar-thumb {
+      background: #444;
+      border-radius: 4px;
+    }
+
+    .prop-section {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .prop-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .swatches-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      align-items: center;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.12s ease;
+      position: relative;
+    }
+
+    .swatch:hover {
+      transform: scale(1.08);
+    }
+
+    .swatch.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    .color-picker-wrap {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--border-panel);
+      cursor: pointer;
+      position: relative;
+      background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
+    }
+
+    .color-picker-wrap input[type="color"] {
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .segmented-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: var(--bg-input);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .segmented-row.cols-2 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .segmented-row.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .seg-btn {
+      height: 26px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 5px;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn.active {
+      background: var(--bg-panel-hover);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+    }
+
+    .action-chip {
+      height: 28px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.12s ease;
+    }
+
+    .action-chip:hover {
+      background: var(--bg-panel-hover);
+      color: var(--text-primary);
+      border-color: #4b4b4b;
+    }
+
+    .action-chip.danger:hover {
+      background: rgba(244, 63, 94, 0.18);
+      color: var(--danger);
+      border-color: rgba(244, 63, 94, 0.4);
+    }
+
+    /* Нижняя правая панель навигации и масштаба */
+    .bottom-right-bar {
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 4px 6px;
+    }
+
+    .zoom-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-primary);
+      min-width: 46px;
+      text-align: center;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 5px;
+    }
+
+    .zoom-badge:hover {
+      background: var(--bg-panel-hover);
+    }
+
+    /* Нижняя левая подсказка */
+    .bottom-left-hint {
+      bottom: 12px;
+      left: 12px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      background: #232323;
+      border: 1px solid #3e3e3e;
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--text-primary);
+    }
+
+    /* Встроенный текстовый редактор поверх холста */
+    #inline-text-editor {
+      position: fixed;
+      display: none;
+      z-index: 50;
+      background: rgba(30, 30, 30, 0.85);
+      border: 1.5px solid var(--accent);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      outline: none;
+      resize: none;
+      overflow: hidden;
+      padding: 4px 6px;
+      line-height: 1.35;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Всплывающее уведомление (Toast) и модальное подтверждение без alert/confirm */
+    #toast {
+      position: fixed;
+      bottom: 56px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: #2c2c2c;
+      border: 1px solid #454545;
+      color: var(--text-primary);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: var(--shadow-float);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 90;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #2c2c2c;
+      border: 1px solid #424242;
+      border-radius: 12px;
+      padding: 18px;
+      width: 320px;
+      max-width: calc(100vw - 32px);
+      box-shadow: var(--shadow-float);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-title {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .modal-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-panel);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 900px) {
+      .top-left-bar .btn-label {
+        display: none;
+      }
+      .bottom-left-hint {
+        display: none;
+      }
+      .inspector-panel {
+        top: auto;
+        bottom: 56px;
+        right: 12px;
+        width: 210px;
+        max-height: 48vh;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Основной бесконечный холст -->
+  <div id="canvas-container">
+    <canvas id="board"></canvas>
+  </div>
+
+  <!-- Текстовое поле для редактирования текста и подписей прямо на холсте -->
+  <textarea id="inline-text-editor" rows="1" placeholder="Введите текст..."></textarea>
+
+  <!-- Верхняя левая панель проекта и экспорта -->
+  <div class="panel top-left-bar">
+    <div class="brand">
+      <div class="brand-logo">F</div>
+      <span>FlowCanvas</span>
+    </div>
+    <div class="divider-v"></div>
+    <button class="icon-btn" id="btn-undo" title="Отменить (Ctrl+Z)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-redo" title="Повторить (Ctrl+Y)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+    </button>
+    <div class="divider-v"></div>
+    <button class="icon-btn" id="btn-export-png" title="Сохранить картинку PNG">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      <span class="btn-label">PNG</span>
+    </button>
+    <button class="icon-btn" id="btn-export-json" title="Экспортировать сцену в JSON">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span class="btn-label">JSON</span>
+    </button>
+    <button class="icon-btn" id="btn-import-json" title="Загрузить сцену из JSON">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span class="btn-label">Открыть</span>
+    </button>
+    <input type="file" id="file-import-input" accept=".json" style="display:none" />
+    <div class="divider-v"></div>
+    <button class="icon-btn danger" id="btn-clear" title="Очистить весь холст">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+    </button>
+  </div>
+
+  <!-- Верхняя центральная панель инструментов -->
+  <div class="panel toolbar-center" id="toolbar">
+    <button class="tool-btn active" data-tool="select" title="Выделение и перемещение (V)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l7.07 17 2.51-7.39L21 11.07z"/></svg>
+      <span class="shortcut">V</span>
+    </button>
+    <button class="tool-btn" data-tool="hand" title="Рука / Перемещение холста (H или Пробел)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+      <span class="shortcut">H</span>
+    </button>
+    <div class="divider-v"></div>
+    <button class="tool-btn" data-tool="pen" title="Карандаш от руки (P)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/></svg>
+      <span class="shortcut">P</span>
+    </button>
+    <button class="tool-btn" data-tool="arrow" title="Стрелка (A)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="9 5 19 5 19 15"/></svg>
+      <span class="shortcut">A</span>
+    </button>
+    <button class="tool-btn" data-tool="line" title="Линия (L)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/></svg>
+      <span class="shortcut">L</span>
+    </button>
+    <div class="divider-v"></div>
+    <button class="tool-btn" data-tool="rect" title="Прямоугольник / Блок (R)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="2"/></svg>
+      <span class="shortcut">R</span>
+    </button>
+    <button class="tool-btn" data-tool="diamond" title="Ромб / Условие (D)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 3 21 12 12 21 3 12 12 3"/></svg>
+      <span class="shortcut">D</span>
+    </button>
+    <button class="tool-btn" data-tool="ellipse" title="Эллипс / Круг (O)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
+      <span class="shortcut">O</span>
+    </button>
+    <div class="divider-v"></div>
+    <button class="tool-btn" data-tool="text" title="Текст (T)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+      <span class="shortcut">T</span>
+    </button>
+    <button class="tool-btn" data-tool="sticky" title="Стикер-заметка (S)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/></svg>
+      <span class="shortcut">S</span>
+    </button>
+    <div class="divider-v"></div>
+    <button class="tool-btn" data-tool="eraser" title="Ластик (E)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21 7.6c.8.8.8 2 0 2.8L11 20"/></svg>
+      <span class="shortcut">E</span>
+    </button>
+  </div>
+
+  <!-- Правая контекстная панель свойств -->
+  <aside class="panel inspector-panel" id="inspector">
+    <div class="prop-section">
+      <div class="prop-label"><span>Цвет</span></div>
+      <div class="swatches-grid" id="color-swatches">
+        <button class="swatch active" data-color="#f3f4f6" style="background:#f3f4f6" title="Белый"></button>
+        <button class="swatch" data-color="#9ca3af" style="background:#9ca3af" title="Серый"></button>
+        <button class="swatch" data-color="#3b82f6" style="background:#3b82f6" title="Синий"></button>
+        <button class="swatch" data-color="#8b5cf6" style="background:#8b5cf6" title="Фиолетовый"></button>
+        <button class="swatch" data-color="#10b981" style="background:#10b981" title="Изумрудный"></button>
+        <button class="swatch" data-color="#f59e0b" style="background:#f59e0b" title="Янтарный"></button>
+        <button class="swatch" data-color="#f43f5e" style="background:#f43f5e" title="Розовый"></button>
+        <button class="swatch" data-color="#06b6d4" style="background:#06b6d4" title="Бирюзовый"></button>
+        <label class="color-picker-wrap" title="Свой цвет">
+          <input type="color" id="custom-color-input" value="#3b82f6" />
+        </label>
+      </div>
+    </div>
+
+    <div class="prop-section">
+      <div class="prop-label"><span>Заливка фигуры</span></div>
+      <div class="segmented-row cols-2" id="fill-control">
+        <button class="seg-btn active" data-fill="transparent">Прозрачная</button>
+        <button class="seg-btn" data-fill="tinted">Тонированная</button>
+      </div>
+    </div>
+
+    <div class="prop-section">
+      <div class="prop-label"><span>Толщина линии</span></div>
+      <div class="segmented-row" id="stroke-width-control">
+        <button class="seg-btn" data-width="1.5">1.5</button>
+        <button class="seg-btn active" data-width="2.5">2.5</button>
+        <button class="seg-btn" data-width="4">4</button>
+        <button class="seg-btn" data-width="6">6</button>
+      </div>
+    </div>
+
+    <div class="prop-section">
+      <div class="prop-label"><span>Тип штриха</span></div>
+      <div class="segmented-row cols-2" id="stroke-style-control">
+        <button class="seg-btn active" data-style="solid">Сплошная</button>
+        <button class="seg-btn" data-style="dashed">Пунктир</button>
+      </div>
+    </div>
+
+    <div class="prop-section">
+      <div class="prop-label"><span>Стрелка и изгиб</span></div>
+      <div class="segmented-row cols-3" id="arrow-head-control">
+        <button class="seg-btn active" data-arrow="end" title="Стрелка на конце">→</button>
+        <button class="seg-btn" data-arrow="both" title="Двусторонняя">↔</button>
+        <button class="seg-btn" data-arrow="none" title="Без наконечника">—</button>
+      </div>
+      <div class="segmented-row cols-2" id="arrow-curve-control" style="margin-top:2px;">
+        <button class="seg-btn active" data-curve="straight">Прямая</button>
+        <button class="seg-btn" data-curve="curved">Дуга</button>
+      </div>
+    </div>
+
+    <div class="prop-section">
+      <div class="prop-label"><span>Размер текста</span></div>
+      <div class="segmented-row" id="font-size-control">
+        <button class="seg-btn" data-size="14">14</button>
+        <button class="seg-btn active" data-size="18">18</button>
+        <button class="seg-btn" data-size="24">24</button>
+        <button class="seg-btn" data-size="32">32</button>
+      </div>
+    </div>
+
+    <div class="prop-section" id="selection-actions" style="display:none;">
+      <div class="prop-label"><span>Слои и действия</span></div>
+      <div class="actions-grid">
+        <button class="action-chip" id="btn-front" title="На передний план">Наверх</button>
+        <button class="action-chip" id="btn-back" title="На задний план">Вниз</button>
+        <button class="action-chip" id="btn-duplicate" title="Дублировать (Ctrl+D)">Копия</button>
+        <button class="action-chip danger" id="btn-delete" title="Удалить (Del)">Удалить</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Нижняя правая панель масштаба и сетки -->
+  <div class="panel bottom-right-bar">
+    <button class="icon-btn" id="btn-toggle-grid" title="Показать / скрыть сетку точек" style="color: var(--text-primary);">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="5" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="19" cy="5" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="19" r="1"/><circle cx="12" cy="19" r="1"/><circle cx="19" cy="19" r="1"/></svg>
+    </button>
+    <div class="divider-v"></div>
+    <button class="icon-btn" id="btn-zoom-out" title="Отдалить">−</button>
+    <span class="zoom-badge" id="zoom-label" title="Сбросить масштаб до 100% (Ctrl+0)">100%</span>
+    <button class="icon-btn" id="btn-zoom-in" title="Приблизить">+</button>
+    <button class="icon-btn" id="btn-fit" title="Вписать схему в экран">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+    </button>
+  </div>
+
+  <!-- Нижняя левая подсказка по управлению -->
+  <div class="panel bottom-left-hint">
+    <span><span class="kbd">Колесо</span> масштаб</span>
+    <span><span class="kbd">Пробел</span> + тянуть — холст</span>
+    <span><span class="kbd">2× клик</span> текст внутри блока</span>
+  </div>
+
+  <!-- Уведомление -->
+  <div id="toast">Сохранено</div>
+
+  <!-- Модальное окно подтверждения очистки -->
+  <div class="modal-backdrop" id="clear-modal">
+    <div class="modal-card">
+      <div class="modal-title">Очистить весь холст?</div>
+      <div class="modal-desc">Все фигуры, стрелки и надписи будут удалены. Это действие можно отменить через Ctrl+Z.</div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="btn-cancel-clear">Отмена</button>
+        <button class="btn-danger" id="btn-confirm-clear">Очистить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. СОСТОЯНИЕ ПРИЛОЖЕНИЯ И МОДЕЛЬ ДАННЫХ
+      // =========================================================================
+      const STORAGE_KEY = 'flowcanvas_scene_v1';
+
+      const state = {
+        elements: [],           // Векторные объекты на сцене
+        selectedIds: new Set(), // ID выделенных объектов
+        tool: 'select',         // Текущий активный инструмент
+        camera: { x: 0, y: 0, zoom: 1 },
+        showGrid: true,
+
+        // Текущие настройки стиля для новых или выделенных объектов
+        style: {
+          color: '#f3f4f6',
+          fill: 'transparent',   // 'transparent' | 'tinted'
+          strokeWidth: 2.5,
+          strokeStyle: 'solid',  // 'solid' | 'dashed'
+          arrowHead: 'end',      // 'end' | 'both' | 'none'
+          arrowCurve: 'straight',// 'straight' | 'curved'
+          fontSize: 18
+        },
+
+        // История отмены/повтора
+        history: [],
+        historyIndex: -1,
+
+        // Взаимодействие с указателем
+        isSpaceDown: false,
+        pointer: {
+          isDown: false,
+          button: 0,
+          mode: 'none', // 'none' | 'pan' | 'draw' | 'move' | 'resize' | 'marquee' | 'erase'
+          startScreen: { x: 0, y: 0 },
+          lastScreen: { x: 0, y: 0 },
+          startWorld: { x: 0, y: 0 },
+          currentWorld: { x: 0, y: 0 },
+          activeHandle: null,
+          draftElement: null,
+          initialSnapshots: new Map(),
+          marqueeRect: null,
+          erasedSomething: false
+        },
+
+        // Редактирование текста
+        editingElementId: null
+      };
+
+      const canvas = document.getElementById('board');
+      const ctx = canvas.getContext('2d');
+      const textEditor = document.getElementById('inline-text-editor');
+
+      // =========================================================================
+      // 2. УТИЛИТЫ И ПРЕОБРАЗОВАНИЕ КООРДИНАТ
+      // =========================================================================
+      function genId() {
+        return 'el_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      }
+
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - state.camera.x) / state.camera.zoom,
+          y: (sy - state.camera.y) / state.camera.zoom
+        };
+      }
+
+      function worldToScreen(wx, wy) {
+        return {
+          x: wx * state.camera.zoom + state.camera.x,
+          y: wy * state.camera.zoom + state.camera.y
+        };
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = hex.replace('#', '');
+        const bigint = parseInt(clean.length === 3
+          ? clean.split('').map(c => c + c).join('')
+          : clean, 16);
+        const r = (bigint >> 16) & 255;
+        const g = (bigint >> 8) & 255;
+        const b = bigint & 255;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      // =========================================================================
+      // 3. ИСТОРИЯ (UNDO / REDO) И СОХРАНЕНИЕ В LOCALSTORAGE
+      // =========================================================================
+      function commitHistory() {
+        const snapshot = JSON.stringify(state.elements);
+        if (state.historyIndex >= 0 && state.history[state.historyIndex] === snapshot) {
+          saveToLocalStorage();
+          return;
+        }
+        state.history = state.history.slice(0, state.historyIndex + 1);
+        state.history.push(snapshot);
+        if (state.history.length > 60) {
+          state.history.shift();
+        } else {
+          state.historyIndex++;
+        }
+        updateUndoRedoButtons();
+        saveToLocalStorage();
+      }
+
+      function undo() {
+        if (state.historyIndex <= 0) return;
+        state.historyIndex--;
+        state.elements = JSON.parse(state.history[state.historyIndex]);
+        state.selectedIds.clear();
+        updateInspectorVisibility();
+        updateUndoRedoButtons();
+        saveToLocalStorage();
+        render();
+      }
+
+      function redo() {
+        if (state.historyIndex >= state.history.length - 1) return;
+        state.historyIndex++;
+        state.elements = JSON.parse(state.history[state.historyIndex]);
+        state.selectedIds.clear();
+        updateInspectorVisibility();
+        updateUndoRedoButtons();
+        saveToLocalStorage();
+        render();
+      }
+
+      function updateUndoRedoButtons() {
+        document.getElementById('btn-undo').disabled = state.historyIndex <= 0;
+        document.getElementById('btn-redo').disabled = state.historyIndex >= state.history.length - 1;
+      }
+
+      function saveToLocalStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            elements: state.elements,
+            camera: state.camera,
+            showGrid: state.showGrid
+          }));
+        } catch (e) {
+          // Игнорируем переполнение хранилища
+        }
+      }
+
+      function loadFromLocalStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const data = JSON.parse(raw);
+          if (Array.isArray(data.elements)) {
+            state.elements = data.elements;
+            if (data.camera) state.camera = data.camera;
+            if (typeof data.showGrid === 'boolean') state.showGrid = data.showGrid;
+            return true;
+          }
+        } catch (e) {
+          return false;
+        }
+        return false;
+      }
+
+      // Стартовая демонстрационная схема при первом запуске
+      function seedWelcomeDiagram() {
+        state.elements = [
+          {
+            id: genId(),
+            type: 'rect',
+            x: 140, y: 160, w: 190, h: 76,
+            color: '#3b82f6',
+            fill: 'tinted',
+            strokeWidth: 2.5,
+            strokeStyle: 'solid',
+            fontSize: 18,
+            text: 'Клиент / Запрос'
+          },
+          {
+            id: genId(),
+            type: 'arrow',
+            x1: 336, y1: 198, x2: 434, y2: 198,
+            color: '#9ca3af',
+            strokeWidth: 2.5,
+            strokeStyle: 'solid',
+            arrowHead: 'end',
+            arrowCurve: 'straight'
+          },
+          {
+            id: genId(),
+            type: 'diamond',
+            x: 440, y: 143, w: 150, h: 110,
+            color: '#f59e0b',
+            fill: 'tinted',
+            strokeWidth: 2.5,
+            strokeStyle: 'solid',
+            fontSize: 16,
+            text: 'Валидно?'
+          },
+          {
+            id: genId(),
+            type: 'arrow',
+            x1: 596, y1: 198, x2: 694, y2: 198,
+            color: '#10b981',
+            strokeWidth: 2.5,
+            strokeStyle: 'solid',
+            arrowHead: 'end',
+            arrowCurve: 'straight'
+          },
+          {
+            id: genId(),
+            type: 'rect',
+            x: 700, y: 160, w: 200, h: 76,
+            color: '#10b981',
+            fill: 'tinted',
+            strokeWidth: 2.5,
+            strokeStyle: 'solid',
+            fontSize: 18,
+            text: 'Сохранить в БД'
+          },
+          {
+            id: genId(),
+            type: 'sticky',
+            x: 430, y: 300, w: 180, h: 110,
+            color: '#8b5cf6',
+            fill: 'tinted',
+            strokeWidth: 2,
+            strokeStyle: 'solid',
+            fontSize: 14,
+            text: 'Двойной клик по блоку — редактировать текст.\nТяни за углы для размера.'
+          }
+        ];
+      }
+
+      // =========================================================================
+      // 4. ГЕОМЕТРИЯ ОБЪЕКТОВ, BOUNDING BOX И HIT-TESTING
+      // =========================================================================
+      function getElementBounds(el) {
+        if (el.type === 'rect' || el.type === 'diamond' || el.type === 'ellipse' || el.type === 'sticky') {
+          const x = Math.min(el.x, el.x + el.w);
+          const y = Math.min(el.y, el.y + el.h);
+          const w = Math.abs(el.w);
+          const h = Math.abs(el.h);
+          return { x, y, w, h };
+        }
+        if (el.type === 'line' || el.type === 'arrow') {
+          let minX = Math.min(el.x1, el.x2);
+          let maxX = Math.max(el.x1, el.x2);
+          let minY = Math.min(el.y1, el.y2);
+          let maxY = Math.max(el.y1, el.y2);
+          if (el.type === 'arrow' && el.arrowCurve === 'curved') {
+            const cp = getCurveControlPoint(el);
+            minX = Math.min(minX, cp.x);
+            maxX = Math.max(maxX, cp.x);
+            minY = Math.min(minY, cp.y);
+            maxY = Math.max(maxY, cp.y);
+          }
+          return { x: minX, y: minY, w: Math.max(4, maxX - minX), h: Math.max(4, maxY - minY) };
+        }
+        if (el.type === 'pen') {
+          if (!el.points || el.points.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          for (const p of el.points) {
+            if (p.x < minX) minX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y > maxY) maxY = p.y;
+          }
+          return { x: minX, y: minY, w: Math.max(4, maxX - minX), h: Math.max(4, maxY - minY) };
+        }
+        if (el.type === 'text') {
+          const metrics = measureMultilineText(el.text || 'Текст', el.fontSize || 18);
+          return {
+            x: el.x,
+            y: el.y,
+            w: Math.max(24, metrics.width + 8),
+            h: Math.max(22, metrics.height + 6)
+          };
+        }
+        return { x: 0, y: 0, w: 0, h: 0 };
+      }
+
+      function measureMultilineText(text, fontSize) {
+        ctx.save();
+        ctx.font = `500 ${fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+        const lines = (text || '').split('\n');
+        let maxW = 0;
+        for (const line of lines) {
+          const w = ctx.measureText(line).width;
+          if (w > maxW) maxW = w;
+        }
+        ctx.restore();
+        return {
+          width: maxW,
+          height: lines.length * fontSize * 1.35
+        };
+      }
+
+      function getCurveControlPoint(el) {
+        const mx = (el.x1 + el.x2) / 2;
+        const my = (el.y1 + el.y2) / 2;
+        const dx = el.x2 - el.x1;
+        const dy = el.y2 - el.y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const offset = Math.min(80, len * 0.25);
+        return {
+          x: mx - (dy / len) * offset,
+          y: my + (dx / len) * offset
+        };
+      }
+
+      function distToSegment(px, py, x1, y1, x2, y2) {
+        const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+        if (l2 === 0) return Math.hypot(px - x1, py - y1);
+        let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+      }
+
+      function hitTestElement(el, wx, wy) {
+        const tol = Math.max(8, (el.strokeWidth || 2.5) + 5) / state.camera.zoom;
+
+        if (el.type === 'rect' || el.type === 'sticky') {
+          const b = getElementBounds(el);
+          return wx >= b.x - tol && wx <= b.x + b.w + tol &&
+                 wy >= b.y - tol && wy <= b.y + b.h + tol;
+        }
+
+        if (el.type === 'ellipse') {
+          const b = getElementBounds(el);
+          const cx = b.x + b.w / 2;
+          const cy = b.y + b.h / 2;
+          const rx = Math.max(1, b.w / 2 + tol);
+          const ry = Math.max(1, b.h / 2 + tol);
+          return ((wx - cx) ** 2) / (rx ** 2) + ((wy - cy) ** 2) / (ry ** 2) <= 1;
+        }
+
+        if (el.type === 'diamond') {
+          const b = getElementBounds(el);
+          const cx = b.x + b.w / 2;
+          const cy = b.y + b.h / 2;
+          const dx = Math.abs(wx - cx) / Math.max(1, b.w / 2 + tol);
+          const dy = Math.abs(wy - cy) / Math.max(1, b.h / 2 + tol);
+          return dx + dy <= 1.05;
+        }
+
+        if (el.type === 'text') {
+          const b = getElementBounds(el);
+          return wx >= b.x - 4 && wx <= b.x + b.w + 4 &&
+                 wy >= b.y - 4 && wy <= b.y + b.h + 4;
+        }
+
+        if (el.type === 'line' || el.type === 'arrow') {
+          if (el.type === 'arrow' && el.arrowCurve === 'curved') {
+            const cp = getCurveControlPoint(el);
+            let prev = { x: el.x1, y: el.y1 };
+            for (let i = 1; i <= 16; i++) {
+              const t = i / 16;
+              const nx = (1 - t) * (1 - t) * el.x1 + 2 * (1 - t) * t * cp.x + t * t * el.x2;
+              const ny = (1 - t) * (1 - t) * el.y1 + 2 * (1 - t) * t * cp.y + t * t * el.y2;
+              if (distToSegment(wx, wy, prev.x, prev.y, nx, ny) <= tol) return true;
+              prev = { x: nx, y: ny };
+            }
+            return false;
+          }
+          return distToSegment(wx, wy, el.x1, el.y1, el.x2, el.y2) <= tol;
+        }
+
+        if (el.type === 'pen') {
+          const b = getElementBounds(el);
+          if (wx < b.x - tol || wx > b.x + b.w + tol || wy < b.y - tol || wy > b.y + b.h + tol) {
+            return false;
+          }
+          const pts = el.points || [];
+          if (pts.length === 1) {
+            return Math.hypot(wx - pts[0].x, wy - pts[0].y) <= tol;
+          }
+          for (let i = 0; i < pts.length - 1; i++) {
+            if (distToSegment(wx, wy, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) <= tol) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        return false;
+      }
+
+      function findElementAt(wx, wy) {
+        for (let i = state.elements.length - 1; i >= 0; i--) {
+          if (hitTestElement(state.elements[i], wx, wy)) {
+            return state.elements[i];
+          }
+        }
+        return null;
+      }
+
+      // Получение ручек трансформации для одиночного выделенного объекта
+      function getResizeHandles(el) {
+        if (el.type === 'line' || el.type === 'arrow') {
+          return [
+            { id: 'start', x: el.x1, y: el.y1 },
+            { id: 'end', x: el.x2, y: el.y2 }
+          ];
+        }
+        const b = getElementBounds(el);
+        if (el.type === 'text') {
+          return [];
+        }
+        return [
+          { id: 'nw', x: b.x, y: b.y },
+          { id: 'ne', x: b.x + b.w, y: b.y },
+          { id: 'se', x: b.x + b.w, y: b.y + b.h },
+          { id: 'sw', x: b.x, y: b.y + b.h }
+        ];
+      }
+
+      function hitTestHandles(wx, wy) {
+        if (state.selectedIds.size !== 1) return null;
+        const id = [...state.selectedIds][0];
+        const el = state.elements.find(e => e.id === id);
+        if (!el) return null;
+        const handles = getResizeHandles(el);
+        const radius = 8 / state.camera.zoom;
+        for (const h of handles) {
+          if (Math.hypot(wx - h.x, wy - h.y) <= radius) {
+            return { element: el, handle: h.id };
+          }
+        }
+        return null;
+      }
+
+      // =========================================================================
+      // 5. ОТРИСОВКА СЦЕНЫ НА HTML5 CANVAS
+      // =========================================================================
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        render();
+      }
+
+      function drawDotGrid(width, height) {
+        if (!state.showGrid) return;
+        const zoom = state.camera.zoom;
+        let step = 24;
+        while (step * zoom < 14) step *= 2;
+        while (step * zoom > 64) step /= 2;
+
+        const worldLeft = -state.camera.x / zoom;
+        const worldTop = -state.camera.y / zoom;
+        const worldRight = (width - state.camera.x) / zoom;
+        const worldBottom = (height - state.camera.y) / zoom;
+
+        const startX = Math.floor(worldLeft / step) * step;
+        const startY = Math.floor(worldTop / step) * step;
+
+        ctx.fillStyle = '#333333';
+        const dotRadius = Math.max(1, Math.min(1.6, 1.2 * zoom));
+
+        ctx.beginPath();
+        for (let x = startX; x <= worldRight; x += step) {
+          for (let y = startY; y <= worldBottom; y += step) {
+            ctx.moveTo(x + dotRadius, y);
+            ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
+          }
+        }
+        ctx.fill();
+      }
+
+      function drawArrowHead(tipX, tipY, angle, size, color) {
+        ctx.save();
+        ctx.translate(tipX, tipY);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-size, -size * 0.52);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-size, size * 0.52);
+        ctx.strokeStyle = color;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawWrappedTextInBox(text, cx, cy, maxW, fontSize, color) {
+        if (!text) return;
+        ctx.save();
+        ctx.font = `500 ${fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const paragraphs = text.split('\n');
+        const lines = [];
+        const safeW = Math.max(30, maxW - 20);
+
+        for (const para of paragraphs) {
+          const words = para.split(' ');
+          let current = '';
+          for (const word of words) {
+            const test = current ? current + ' ' + word : word;
+            if (ctx.measureText(test).width > safeW && current) {
+              lines.push(current);
+              current = word;
+            } else {
+              current = test;
+            }
+          }
+          lines.push(current);
+        }
+
+        const lineHeight = fontSize * 1.32;
+        const totalH = lines.length * lineHeight;
+        let startY = cy - totalH / 2 + lineHeight / 2;
+
+        for (const line of lines) {
+          ctx.fillText(line, cx, startY);
+          startY += lineHeight;
+        }
+        ctx.restore();
+      }
+
+      function drawElement(el) {
+        if (el.id === state.editingElementId && el.type === 'text') return;
+
+        ctx.save();
+        ctx.strokeStyle = el.color || '#f3f4f6';
+        ctx.lineWidth = el.strokeWidth || 2.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (el.strokeStyle === 'dashed') {
+          ctx.setLineDash([el.strokeWidth * 3, el.strokeWidth * 2.4]);
+        } else {
+          ctx.setLineDash([]);
+        }
+
+        if (el.type === 'rect') {
+          const b = getElementBounds(el);
+          const radius = Math.min(10, b.w / 4, b.h / 4);
+          ctx.beginPath();
+          ctx.roundRect(b.x, b.y, b.w, b.h, radius);
+          if (el.fill === 'tinted') {
+            ctx.fillStyle = hexToRgba(el.color, 0.16);
+            ctx.fill();
+          }
+          ctx.stroke();
+          if (el.text && el.id !== state.editingElementId) {
+            drawWrappedTextInBox(el.text, b.x + b.w / 2, b.y + b.h / 2, b.w, el.fontSize || 18, el.color);
+          }
+        }
+
+        else if (el.type === 'sticky') {
+          const b = getElementBounds(el);
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+          ctx.shadowBlur = 14;
+          ctx.shadowOffsetY = 6;
+          ctx.beginPath();
+          ctx.roundRect(b.x, b.y, b.w, b.h, 8);
+          ctx.fillStyle = hexToRgba(el.color, 0.24);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.beginPath();
+          ctx.roundRect(b.x, b.y, b.w, b.h, 8);
+          ctx.strokeStyle = hexToRgba(el.color, 0.75);
+          ctx.stroke();
+
+          if (el.text && el.id !== state.editingElementId) {
+            drawWrappedTextInBox(el.text, b.x + b.w / 2, b.y + b.h / 2, b.w, el.fontSize || 15, '#f3f4f6');
+          }
+        }
+
+        else if (el.type === 'diamond') {
+          const b = getElementBounds(el);
+          const cx = b.x + b.w / 2;
+          const cy = b.y + b.h / 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, b.y);
+          ctx.lineTo(b.x + b.w, cy);
+          ctx.lineTo(cx, b.y + b.h);
+          ctx.lineTo(b.x, cy);
+          ctx.closePath();
+          if (el.fill === 'tinted') {
+            ctx.fillStyle = hexToRgba(el.color, 0.16);
+            ctx.fill();
+          }
+          ctx.stroke();
+          if (el.text && el.id !== state.editingElementId) {
+            drawWrappedTextInBox(el.text, cx, cy, b.w * 0.68, el.fontSize || 16, el.color);
+          }
+        }
+
+        else if (el.type === 'ellipse') {
+          const b = getElementBounds(el);
+          const cx = b.x + b.w / 2;
+          const cy = b.y + b.h / 2;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, Math.max(1, b.w / 2), Math.max(1, b.h / 2), 0, 0, Math.PI * 2);
+          if (el.fill === 'tinted') {
+            ctx.fillStyle = hexToRgba(el.color, 0.16);
+            ctx.fill();
+          }
+          ctx.stroke();
+          if (el.text && el.id !== state.editingElementId) {
+            drawWrappedTextInBox(el.text, cx, cy, b.w * 0.82, el.fontSize || 18, el.color);
+          }
+        }
+
+        else if (el.type === 'line') {
+          ctx.beginPath();
+          ctx.moveTo(el.x1, el.y1);
+          ctx.lineTo(el.x2, el.y2);
+          ctx.stroke();
+        }
+
+        else if (el.type === 'arrow') {
+          const headSize = Math.max(11, (el.strokeWidth || 2.5) * 4.2);
+          let endAngle, startAngle;
+
+          ctx.beginPath();
+          ctx.moveTo(el.x1, el.y1);
+
+          if (el.arrowCurve === 'curved') {
+            const cp = getCurveControlPoint(el);
+            ctx.quadraticCurveTo(cp.x, cp.y, el.x2, el.y2);
+            endAngle = Math.atan2(el.y2 - cp.y, el.x2 - cp.x);
+            startAngle = Math.atan2(el.y1 - cp.y, el.x1 - cp.x);
+          } else {
+            ctx.lineTo(el.x2, el.y2);
+            endAngle = Math.atan2(el.y2 - el.y1, el.x2 - el.x1);
+            startAngle = Math.atan2(el.y1 - el.y2, el.x1 - el.x2);
+          }
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          if (el.arrowHead === 'end' || el.arrowHead === 'both') {
+            drawArrowHead(el.x2, el.y2, endAngle, headSize, el.color);
+          }
+          if (el.arrowHead === 'both') {
+            drawArrowHead(el.x1, el.y1, startAngle, headSize, el.color);
+          }
+        }
+
+        else if (el.type === 'pen') {
+          const pts = el.points || [];
+          if (pts.length === 1) {
+            ctx.beginPath();
+            ctx.arc(pts[0].x, pts[0].y, (el.strokeWidth || 2.5) / 2, 0, Math.PI * 2);
+            ctx.fillStyle = el.color;
+            ctx.fill();
+          } else if (pts.length > 1) {
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length - 1; i++) {
+              const xc = (pts[i].x + pts[i + 1].x) / 2;
+              const yc = (pts[i].y + pts[i + 1].y) / 2;
+              ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+            }
+            const last = pts[pts.length - 1];
+            ctx.lineTo(last.x, last.y);
+            ctx.stroke();
+          }
+        }
+
+        else if (el.type === 'text') {
+          const fontSize = el.fontSize || 18;
+          ctx.font = `500 ${fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+          ctx.fillStyle = el.color || '#f3f4f6';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          const lines = (el.text || '').split('\n');
+          const lineHeight = fontSize * 1.35;
+          lines.forEach((line, idx) => {
+            ctx.fillText(line, el.x + 4, el.y + 3 + idx * lineHeight);
+          });
+        }
+
+        ctx.restore();
+      }
+
+      function drawSelectionOverlay() {
+        if (state.selectedIds.size === 0) return;
+        const zoom = state.camera.zoom;
+        const pad = 5 / zoom;
+
+        ctx.save();
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 1.5 / zoom;
+        ctx.setLineDash([]);
+
+        for (const id of state.selectedIds) {
+          const el = state.elements.find(e => e.id === id);
+          if (!el) continue;
+
+          if (el.type === 'line' || el.type === 'arrow') {
+            if (state.selectedIds.size === 1) {
+              const handles = getResizeHandles(el);
+              for (const h of handles) {
+                ctx.beginPath();
+                ctx.arc(h.x, h.y, 5 / zoom, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e1e1e';
+                ctx.fill();
+                ctx.stroke();
+              }
+            }
+          } else {
+            const b = getElementBounds(el);
+            ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+
+            if (state.selectedIds.size === 1) {
+              const handles = getResizeHandles(el);
+              const hs = 7 / zoom;
+              for (const h of handles) {
+                ctx.fillStyle = '#1e1e1e';
+                ctx.fillRect(h.x - hs / 2, h.y - hs / 2, hs, hs);
+                ctx.strokeRect(h.x - hs / 2, h.y - hs / 2, hs, hs);
+              }
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      function render() {
+        const dpr = window.devicePixelRatio || 1;
+        const width = canvas.width / dpr;
+        const height = canvas.height / dpr;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // Фон холста
+        ctx.fillStyle = '#1e1e1e';
+        ctx.fillRect(0, 0, width, height);
+
+        // Камера
+        ctx.translate(state.camera.x, state.camera.y);
+        ctx.scale(state.camera.zoom, state.camera.zoom);
+
+        drawDotGrid(width, height);
+
+        for (const el of state.elements) {
+          drawElement(el);
+        }
+
+        if (state.pointer.draftElement) {
+          drawElement(state.pointer.draftElement);
+        }
+
+        drawSelectionOverlay();
+
+        // Рамка множественного выделения (Marquee)
+        if (state.pointer.mode === 'marquee' && state.pointer.marqueeRect) {
+          const r = state.pointer.marqueeRect;
+          ctx.save();
+          ctx.fillStyle = 'rgba(59, 130, 246, 0.14)';
+          ctx.strokeStyle = '#3b82f6';
+          ctx.lineWidth = 1.2 / state.camera.zoom;
+          ctx.fillRect(r.x, r.y, r.w, r.h);
+          ctx.strokeRect(r.x, r.y, r.w, r.h);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 6. УПРАВЛЕНИЕ ИНСТРУМЕНТАМИ И СВОЙСТВАМИ
+      // =========================================================================
+      function setTool(toolName) {
+        if (state.editingElementId) commitTextEdit();
+        state.tool = toolName;
+        document.querySelectorAll('#toolbar .tool-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tool === toolName);
+        });
+        updateCursor();
+      }
+
+      function updateCursor() {
+        if (state.isSpaceDown || state.tool === 'hand') {
+          canvas.style.cursor = state.pointer.mode === 'pan' ? 'grabbing' : 'grab';
+        } else if (state.tool === 'select') {
+          canvas.style.cursor = 'default';
+        } else if (state.tool === 'text') {
+          canvas.style.cursor = 'text';
+        } else if (state.tool === 'eraser') {
+          canvas.style.cursor = 'cell';
+        } else {
+          canvas.style.cursor = 'crosshair';
+        }
+      }
+
+      function updateInspectorVisibility() {
+        const actionsBox = document.getElementById('selection-actions');
+        actionsBox.style.display = state.selectedIds.size > 0 ? 'flex' : 'none';
+      }
+
+      function syncInspectorFromSelection() {
+        if (state.selectedIds.size === 0) return;
+        const firstId = [...state.selectedIds][0];
+        const el = state.elements.find(e => e.id === firstId);
+        if (!el) return;
+
+        if (el.color) {
+          state.style.color = el.color;
+          document.querySelectorAll('#color-swatches .swatch').forEach(s => {
+            s.classList.toggle('active', s.dataset.color.toLowerCase() === el.color.toLowerCase());
+          });
+        }
+        if (el.fill) {
+          state.style.fill = el.fill;
+          document.querySelectorAll('#fill-control .seg-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.fill === el.fill);
+          });
+        }
+        if (el.strokeWidth) {
+          state.style.strokeWidth = el.strokeWidth;
+          document.querySelectorAll('#stroke-width-control .seg-btn').forEach(b => {
+            b.classList.toggle('active', parseFloat(b.dataset.width) === el.strokeWidth);
+          });
+        }
+        if (el.strokeStyle) {
+          state.style.strokeStyle = el.strokeStyle;
+          document.querySelectorAll('#stroke-style-control .seg-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.style === el.strokeStyle);
+          });
+        }
+        if (el.arrowHead) {
+          state.style.arrowHead = el.arrowHead;
+          document.querySelectorAll('#arrow-head-control .seg-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.arrow === el.arrowHead);
+          });
+        }
+        if (el.arrowCurve) {
+          state.style.arrowCurve = el.arrowCurve;
+          document.querySelectorAll('#arrow-curve-control .seg-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.curve === el.arrowCurve);
+          });
+        }
+        if (el.fontSize) {
+          state.style.fontSize = el.fontSize;
+          document.querySelectorAll('#font-size-control .seg-btn').forEach(b => {
+            b.classList.toggle('active', parseInt(b.dataset.size, 10) === el.fontSize);
+          });
+        }
+      }
+
+      function applyStyleToSelected(patch) {
+        Object.assign(state.style, patch);
+        if (state.selectedIds.size > 0) {
+          for (const id of state.selectedIds) {
+            const el = state.elements.find(e => e.id === id);
+            if (el) Object.assign(el, patch);
+          }
+          commitHistory();
+          render();
+        }
+      }
+
+      // =========================================================================
+      // 7. ВСТРОЕННЫЙ РЕДАКТОР ТЕКСТА (INLINE TEXTAREA)
+      // =========================================================================
+      function openTextEditor(el) {
+        state.editingElementId = el.id;
+        const zoom = state.camera.zoom;
+        const fontSize = (el.fontSize || 18) * zoom;
+
+        textEditor.style.display = 'block';
+        textEditor.style.fontSize = `${Math.max(11, fontSize)}px`;
+        textEditor.style.color = el.type === 'sticky' ? '#f3f4f6' : (el.color || '#f3f4f6');
+        textEditor.value = el.text || '';
+
+        if (el.type === 'text') {
+          const pos = worldToScreen(el.x, el.y);
+          textEditor.style.left = `${pos.x}px`;
+          textEditor.style.top = `${pos.y}px`;
+          textEditor.style.width = `${Math.max(160, 220 * zoom)}px`;
+          textEditor.style.height = `${Math.max(34, fontSize * 1.6)}px`;
+          textEditor.style.textAlign = 'left';
+        } else {
+          const b = getElementBounds(el);
+          const pos = worldToScreen(b.x + 8, b.y + 8);
+          textEditor.style.left = `${pos.x}px`;
+          textEditor.style.top = `${pos.y}px`;
+          textEditor.style.width = `${Math.max(80, (b.w - 16) * zoom)}px`;
+          textEditor.style.height = `${Math.max(44, (b.h - 16) * zoom)}px`;
+          textEditor.style.textAlign = 'center';
+        }
+
+        render();
+        setTimeout(() => {
+          textEditor.focus();
+          textEditor.select();
+        }, 10);
+      }
+
+      function commitTextEdit() {
+        if (!state.editingElementId) return;
+        const el = state.elements.find(e => e.id === state.editingElementId);
+        const val = textEditor.value;
+        state.editingElementId = null;
+        textEditor.style.display = 'none';
+
+        if (el) {
+          if (el.type === 'text' && !val.trim()) {
+            state.elements = state.elements.filter(item => item.id !== el.id);
+            state.selectedIds.delete(el.id);
+          } else {
+            el.text = val;
+          }
+          commitHistory();
+        }
+        updateInspectorVisibility();
+        render();
+      }
+
+      textEditor.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          commitTextEdit();
+        } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          commitTextEdit();
+        }
+        e.stopPropagation();
+      });
+
+      textEditor.addEventListener('blur', () => {
+        commitTextEdit();
+      });
+
+      // =========================================================================
+      // 8. ОБРАБОТКА СОБЫТИЙ МЫШИ, ТАЧПАДА И СЕНСОРНОГО ЭКРАНА
+      // =========================================================================
+      function snapshotSelectedElements() {
+        state.pointer.initialSnapshots.clear();
+        for (const id of state.selectedIds) {
+          const el = state.elements.find(e => e.id === id);
+          if (el) {
+            state.pointer.initialSnapshots.set(id, JSON.parse(JSON.stringify(el)));
+          }
+        }
+      }
+
+      function eraseAt(wx, wy) {
+        const hit = findElementAt(wx, wy);
+        if (hit) {
+          state.elements = state.elements.filter(e => e.id !== hit.id);
+          state.selectedIds.delete(hit.id);
+          state.pointer.erasedSomething = true;
+          updateInspectorVisibility();
+          render();
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state.editingElementId) {
+          commitTextEdit();
+          return;
+        }
+
+        canvas.setPointerCapture(e.pointerId);
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const world = screenToWorld(sx, sy);
+
+        state.pointer.isDown = true;
+        state.pointer.button = e.button;
+        state.pointer.startScreen = { x: sx, y: sy };
+        state.pointer.lastScreen = { x: sx, y: sy };
+        state.pointer.startWorld = { ...world };
+        state.pointer.currentWorld = { ...world };
+
+        // Панорамирование: средняя кнопка, пробел или инструмент "Рука"
+        if (e.button === 1 || state.isSpaceDown || state.tool === 'hand') {
+          state.pointer.mode = 'pan';
+          updateCursor();
+          return;
+        }
+
+        if (e.button !== 0) return;
+
+        // Ластик
+        if (state.tool === 'eraser') {
+          state.pointer.mode = 'erase';
+          state.pointer.erasedSomething = false;
+          eraseAt(world.x, world.y);
+          return;
+        }
+
+        // Текст: клик по существующему или создание нового
+        if (state.tool === 'text') {
+          const hit = findElementAt(world.x, world.y);
+          if (hit && (hit.type === 'text' || hit.type === 'rect' || hit.type === 'diamond' || hit.type === 'ellipse' || hit.type === 'sticky')) {
+            state.selectedIds = new Set([hit.id]);
+            openTextEditor(hit);
+          } else {
+            const newText = {
+              id: genId(),
+              type: 'text',
+              x: world.x,
+              y: world.y,
+              color: state.style.color,
+              fontSize: state.style.fontSize,
+              text: ''
+            };
+            state.elements.push(newText);
+            state.selectedIds = new Set([newText.id]);
+            setTool('select');
+            openTextEditor(newText);
+          }
+          return;
+        }
+
+        // Инструмент Выделения
+        if (state.tool === 'select') {
+          // Сначала проверяем клик по маркеру изменения размера
+          const handleHit = hitTestHandles(world.x, world.y);
+          if (handleHit) {
+            state.pointer.mode = 'resize';
+            state.pointer.activeHandle = handleHit.handle;
+            snapshotSelectedElements();
+            return;
+          }
+
+          const hit = findElementAt(world.x, world.y);
+          if (hit) {
+            if (e.shiftKey) {
+              if (state.selectedIds.has(hit.id)) {
+                state.selectedIds.delete(hit.id);
+              } else {
+                state.selectedIds.add(hit.id);
+              }
+            } else if (!state.selectedIds.has(hit.id)) {
+              state.selectedIds = new Set([hit.id]);
+            }
+            updateInspectorVisibility();
+            syncInspectorFromSelection();
+            state.pointer.mode = 'move';
+            snapshotSelectedElements();
+            render();
+          } else {
+            if (!e.shiftKey) {
+              state.selectedIds.clear();
+              updateInspectorVisibility();
+            }
+            state.pointer.mode = 'marquee';
+            state.pointer.marqueeRect = { x: world.x, y: world.y, w: 0, h: 0 };
+            render();
+          }
+          return;
+        }
+
+        // Рисование новых фигур, стрелок или карандаша
+        state.pointer.mode = 'draw';
+        const baseProps = {
+          id: genId(),
+          color: state.style.color,
+          fill: state.style.fill,
+          strokeWidth: state.style.strokeWidth,
+          strokeStyle: state.style.strokeStyle,
+          fontSize: state.style.fontSize
+        };
+
+        if (state.tool === 'pen') {
+          state.pointer.draftElement = {
+            ...baseProps,
+            type: 'pen',
+            points: [{ x: world.x, y: world.y }]
+          };
+        } else if (state.tool === 'line' || state.tool === 'arrow') {
+          state.pointer.draftElement = {
+            ...baseProps,
+            type: state.tool,
+            x1: world.x,
+            y1: world.y,
+            x2: world.x,
+            y2: world.y,
+            arrowHead: state.style.arrowHead,
+            arrowCurve: state.style.arrowCurve
+          };
+        } else if (state.tool === 'rect' || state.tool === 'diamond' || state.tool === 'ellipse' || state.tool === 'sticky') {
+          state.pointer.draftElement = {
+            ...baseProps,
+            type: state.tool,
+            x: world.x,
+            y: world.y,
+            w: 0,
+            h: 0,
+            text: ''
+          };
+        }
+        render();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const world = screenToWorld(sx, sy);
+
+        if (!state.pointer.isDown) {
+          // Подсветка курсора над ручками
+          if (state.tool === 'select' && !state.isSpaceDown) {
+            const h = hitTestHandles(world.x, world.y);
+            if (h) {
+              canvas.style.cursor = (h.handle === 'nw' || h.handle === 'se') ? 'nwse-resize' :
+                                    (h.handle === 'ne' || h.handle === 'sw') ? 'nesw-resize' : 'pointer';
+            } else {
+              const hit = findElementAt(world.x, world.y);
+              canvas.style.cursor = hit ? 'move' : 'default';
+            }
+          }
+          return;
+        }
+
+        const dxScreen = sx - state.pointer.lastScreen.x;
+        const dyScreen = sy - state.pointer.lastScreen.y;
+        state.pointer.lastScreen = { x: sx, y: sy };
+        state.pointer.currentWorld = { ...world };
+
+        if (state.pointer.mode === 'pan') {
+          state.camera.x += dxScreen;
+          state.camera.y += dyScreen;
+          render();
+          return;
+        }
+
+        if (state.pointer.mode === 'erase') {
+          eraseAt(world.x, world.y);
+          return;
+        }
+
+        if (state.pointer.mode === 'move') {
+          const totalDx = world.x - state.pointer.startWorld.x;
+          const totalDy = world.y - state.pointer.startWorld.y;
+
+          for (const [id, snap] of state.pointer.initialSnapshots.entries()) {
+            const el = state.elements.find(item => item.id === id);
+            if (!el) continue;
+            if (el.type === 'line' || el.type === 'arrow') {
+              el.x1 = snap.x1 + totalDx;
+              el.y1 = snap.y1 + totalDy;
+              el.x2 = snap.x2 + totalDx;
+              el.y2 = snap.y2 + totalDy;
+            } else if (el.type === 'pen') {
+              el.points = snap.points.map(p => ({ x: p.x + totalDx, y: p.y + totalDy }));
+            } else {
+              el.x = snap.x + totalDx;
+              el.y = snap.y + totalDy;
+            }
+          }
+          render();
+          return;
+        }
+
+        if (state.pointer.mode === 'resize') {
+          const id = [...state.selectedIds][0];
+          const el = state.elements.find(item => item.id === id);
+          const snap = state.pointer.initialSnapshots.get(id);
+          if (!el || !snap) return;
+
+          if (el.type === 'line' || el.type === 'arrow') {
+            if (state.pointer.activeHandle === 'start') {
+              el.x1 = world.x;
+              el.y1 = world.y;
+            } else {
+              el.x2 = world.x;
+              el.y2 = world.y;
+            }
+          } else {
+            const b = getElementBounds(snap);
+            let left = b.x, top = b.y, right = b.x + b.w, bottom = b.y + b.h;
+            const h = state.pointer.activeHandle;
+
+            if (h.includes('w')) left = Math.min(right - 16, world.x);
+            if (h.includes('e')) right = Math.max(left + 16, world.x);
+            if (h.includes('n')) top = Math.min(bottom - 16, world.y);
+            if (h.includes('s')) bottom = Math.max(top + 16, world.y);
+
+            el.x = left;
+            el.y = top;
+            el.w = right - left;
+            el.h = bottom - top;
+          }
+          render();
+          return;
+        }
+
+        if (state.pointer.mode === 'marquee') {
+          const sx0 = state.pointer.startWorld.x;
+          const sy0 = state.pointer.startWorld.y;
+          state.pointer.marqueeRect = {
+            x: Math.min(sx0, world.x),
+            y: Math.min(sy0, world.y),
+            w: Math.abs(world.x - sx0),
+            h: Math.abs(world.y - sy0)
+          };
+          render();
+          return;
+        }
+
+        if (state.pointer.mode === 'draw' && state.pointer.draftElement) {
+          const d = state.pointer.draftElement;
+          if (d.type === 'pen') {
+            const lastPt = d.points[d.points.length - 1];
+            if (Math.hypot(world.x - lastPt.x, world.y - lastPt.y) >= 1.5 / state.camera.zoom) {
+              d.points.push({ x: world.x, y: world.y });
+            }
+          } else if (d.type === 'line' || d.type === 'arrow') {
+            let tx = world.x;
+            let ty = world.y;
+            // Привязка к углам кратным 45 градусам при зажатом Shift
+            if (e.shiftKey) {
+              const dx = tx - d.x1;
+              const dy = ty - d.y1;
+              const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+              const len = Math.hypot(dx, dy);
+              tx = d.x1 + Math.cos(angle) * len;
+              ty = d.y1 + Math.sin(angle) * len;
+            }
+            d.x2 = tx;
+            d.y2 = ty;
+          } else {
+            let w = world.x - state.pointer.startWorld.x;
+            let h = world.y - state.pointer.startWorld.y;
+            if (e.shiftKey) {
+              const side = Math.max(Math.abs(w), Math.abs(h));
+              w = Math.sign(w || 1) * side;
+              h = Math.sign(h || 1) * side;
+            }
+            d.w = w;
+            d.h = h;
+          }
+          render();
+        }
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        if (!state.pointer.isDown) return;
+        canvas.releasePointerCapture(e.pointerId);
+
+        const mode = state.pointer.mode;
+
+        if (mode === 'pan') {
+          saveToLocalStorage();
+        } else if (mode === 'erase') {
+          if (state.pointer.erasedSomething) commitHistory();
+        } else if (mode === 'move' || mode === 'resize') {
+          commitHistory();
+        } else if (mode === 'marquee' && state.pointer.marqueeRect) {
+          const mr = state.pointer.marqueeRect;
+          if (mr.w > 3 || mr.h > 3) {
+            for (const el of state.elements) {
+              const b = getElementBounds(el);
+              const intersects = !(b.x > mr.x + mr.w || b.x + b.w < mr.x || b.y > mr.y + mr.h || b.y + b.h < mr.y);
+              if (intersects) state.selectedIds.add(el.id);
+            }
+            updateInspectorVisibility();
+            syncInspectorFromSelection();
+          }
+        } else if (mode === 'draw' && state.pointer.draftElement) {
+          const d = state.pointer.draftElement;
+          let valid = false;
+
+          if (d.type === 'pen') {
+            valid = d.points.length >= 1;
+          } else if (d.type === 'line' || d.type === 'arrow') {
+            valid = Math.hypot(d.x2 - d.x1, d.y2 - d.y1) > 6;
+          } else {
+            // Если кликнули без протягивания — создаем аккуратный блок стандартного размера
+            if (Math.abs(d.w) < 8 && Math.abs(d.h) < 8) {
+              d.w = d.type === 'sticky' ? 170 : 150;
+              d.h = d.type === 'sticky' ? 120 : 76;
+              d.x -= d.w / 2;
+              d.y -= d.h / 2;
+            } else {
+              const b = getElementBounds(d);
+              d.x = b.x;
+              d.y = b.y;
+              d.w = b.w;
+              d.h = b.h;
+            }
+            valid = true;
+          }
+
+          if (valid) {
+            state.elements.push(d);
+            // Для фигур, стрелок и стикеров автоматически переключаемся на Выделение, карандаш оставляем активным
+            if (d.type !== 'pen') {
+              state.selectedIds = new Set([d.id]);
+              setTool('select');
+              updateInspectorVisibility();
+            }
+            commitHistory();
+          }
+        }
+
+        state.pointer.isDown = false;
+        state.pointer.mode = 'none';
+        state.pointer.draftElement = null;
+        state.pointer.marqueeRect = null;
+        updateCursor();
+        render();
+      });
+
+      // Двойной клик по холсту для редактирования или создания текста
+      canvas.addEventListener('dblclick', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+        const hit = findElementAt(world.x, world.y);
+
+        if (hit && (hit.type === 'rect' || hit.type === 'diamond' || hit.type === 'ellipse' || hit.type === 'sticky' || hit.type === 'text')) {
+          state.selectedIds = new Set([hit.id]);
+          openTextEditor(hit);
+        } else if (!hit) {
+          const newText = {
+            id: genId(),
+            type: 'text',
+            x: world.x,
+            y: world.y,
+            color: state.style.color,
+            fontSize: state.style.fontSize,
+            text: ''
+          };
+          state.elements.push(newText);
+          state.selectedIds = new Set([newText.id]);
+          openTextEditor(newText);
+        }
+      });
+
+      // =========================================================================
+      // 9. МАСШТАБИРОВАНИЕ И ПАНОРАМИРОВАНИЕ КОЛЕСОМ / ТАЧПАДОМ
+      // =========================================================================
+      function zoomAt(screenX, screenY, factor) {
+        const oldZoom = state.camera.zoom;
+        const newZoom = Math.min(4, Math.max(0.2, oldZoom * factor));
+        const worldX = (screenX - state.camera.x) / oldZoom;
+        const worldY = (screenY - state.camera.y) / oldZoom;
+
+        state.camera.zoom = newZoom;
+        state.camera.x = screenX - worldX * newZoom;
+        state.camera.y = screenY - worldY * newZoom;
+
+        updateZoomLabel();
+        saveToLocalStorage();
+        render();
+      }
+
+      function updateZoomLabel() {
+        document.getElementById('zoom-label').textContent = `${Math.round(state.camera.zoom * 100)}%`;
+      }
+
+      function fitToContent() {
+        if (state.elements.length === 0) {
+          state.camera = { x: 0, y: 0, zoom: 1 };
+          updateZoomLabel();
+          render();
+          return;
+        }
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const el of state.elements) {
+          const b = getElementBounds(el);
+          minX = Math.min(minX, b.x);
+          minY = Math.min(minY, b.y);
+          maxX = Math.max(maxX, b.x + b.w);
+          maxY = Math.max(maxY, b.y + b.h);
+        }
+        const rect = canvas.getBoundingClientRect();
+        const pad = 80;
+        const contentW = Math.max(100, maxX - minX);
+        const contentH = Math.max(100, maxY - minY);
+        const zoom = Math.min(1.5, Math.max(0.25, Math.min((rect.width - pad * 2) / contentW, (rect.height - pad * 2) / contentH)));
+
+        state.camera.zoom = zoom;
+        state.camera.x = rect.width / 2 - ((minX + maxX) / 2) * zoom;
+        state.camera.y = rect.height / 2 - ((minY + maxY) / 2) * zoom;
+        updateZoomLabel();
+        saveToLocalStorage();
+        render();
+      }
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+
+        if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) === 0) {
+          const factor = e.deltaY < 0 ? 1.1 : 0.91;
+          zoomAt(sx, sy, factor);
+        } else {
+          // Горизонтальный/двухпальцевый скролл трекпада
+          state.camera.x -= e.deltaX;
+          state.camera.y -= e.deltaY;
+          saveToLocalStorage();
+          render();
+        }
+      }, { passive: false });
+
+      // =========================================================================
+      // 10. ГОРЯЧИЕ КЛАВИШИ И ОПЕРАЦИИ СО СЛОЯМИ
+      // =========================================================================
+      function deleteSelected() {
+        if (state.selectedIds.size === 0) return;
+        state.elements = state.elements.filter(el => !state.selectedIds.has(el.id));
+        state.selectedIds.clear();
+        updateInspectorVisibility();
+        commitHistory();
+        render();
+      }
+
+      function duplicateSelected() {
+        if (state.selectedIds.size === 0) return;
+        const newIds = new Set();
+        for (const id of state.selectedIds) {
+          const orig = state.elements.find(e => e.id === id);
+          if (!orig) continue;
+          const copy = JSON.parse(JSON.stringify(orig));
+          copy.id = genId();
+          if (copy.type === 'line' || copy.type === 'arrow') {
+            copy.x1 += 24; copy.y1 += 24; copy.x2 += 24; copy.y2 += 24;
+          } else if (copy.type === 'pen') {
+            copy.points = copy.points.map(p => ({ x: p.x + 24, y: p.y + 24 }));
+          } else {
+            copy.x += 24; copy.y += 24;
+          }
+          state.elements.push(copy);
+          newIds.add(copy.id);
+        }
+        state.selectedIds = newIds;
+        commitHistory();
+        render();
+        showToast('Дублировано');
+      }
+
+      function bringToFront() {
+        if (state.selectedIds.size === 0) return;
+        const kept = state.elements.filter(e => !state.selectedIds.has(e.id));
+        const moved = state.elements.filter(e => state.selectedIds.has(e.id));
+        state.elements = [...kept, ...moved];
+        commitHistory();
+        render();
+      }
+
+      function sendToBack() {
+        if (state.selectedIds.size === 0) return;
+        const kept = state.elements.filter(e => !state.selectedIds.has(e.id));
+        const moved = state.elements.filter(e => state.selectedIds.has(e.id));
+        state.elements = [...moved, ...kept];
+        commitHistory();
+        render();
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (state.editingElementId) return;
+        if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+        const key = e.key.toLowerCase();
+        const ctrl = e.ctrlKey || e.metaKey;
+
+        if (e.code === 'Space' && !state.isSpaceDown) {
+          e.preventDefault();
+          state.isSpaceDown = true;
+          updateCursor();
+          return;
+        }
+
+        if (ctrl && key === 'z') {
+          e.preventDefault();
+          e.shiftKey ? redo() : undo();
+          return;
+        }
+        if (ctrl && key === 'y') {
+          e.preventDefault();
+          redo();
+          return;
+        }
+        if (ctrl && key === 'd') {
+          e.preventDefault();
+          duplicateSelected();
+          return;
+        }
+        if (ctrl && key === 'a') {
+          e.preventDefault();
+          state.selectedIds = new Set(state.elements.map(el => el.id));
+          updateInspectorVisibility();
+          render();
+          return;
+        }
+        if (ctrl && key === '0') {
+          e.preventDefault();
+          state.camera = { x: 0, y: 0, zoom: 1 };
+          updateZoomLabel();
+          render();
+          return;
+        }
+
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault();
+          deleteSelected();
+          return;
+        }
+
+        if (e.key === 'Escape') {
+          state.selectedIds.clear();
+          updateInspectorVisibility();
+          setTool('select');
+          render();
+          return;
+        }
+
+        // Однобуквенные горячие клавиши инструментов (включая русскую раскладку)
+        const map = {
+          'v': 'select', 'м': 'select',
+          'h': 'hand',   'р': 'hand',
+          'p': 'pen',    'з': 'pen',
+          'a': 'arrow',  'ф': 'arrow',
+          'l': 'line',   'д': 'line',
+          'r': 'rect',   'к': 'rect',
+          'd': 'diamond','в': 'diamond',
+          'o': 'ellipse','щ': 'ellipse',
+          't': 'text',   'е': 'text',
+          's': 'sticky', 'ы': 'sticky',
+          'e': 'eraser', 'у': 'eraser'
+        };
+        if (!ctrl && map[key]) {
+          setTool(map[key]);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          state.isSpaceDown = false;
+          updateCursor();
+        }
+      });
+
+      // =========================================================================
+      // 11. ПРИВЯЗКА КНОПОК ИНТЕРФЕЙСА И ЭКСПОРТА
+      // =========================================================================
+      document.querySelectorAll('#toolbar .tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => setTool(btn.dataset.tool));
+      });
+
+      document.querySelectorAll('#color-swatches .swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#color-swatches .swatch').forEach(s => s.classList.remove('active'));
+          btn.classList.add('active');
+          applyStyleToSelected({ color: btn.dataset.color });
+        });
+      });
+
+      document.getElementById('custom-color-input').addEventListener('input', (e) => {
+        document.querySelectorAll('#color-swatches .swatch').forEach(s => s.classList.remove('active'));
+        applyStyleToSelected({ color: e.target.value });
+      });
+
+      document.querySelectorAll('#fill-control .seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#fill-control .seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyStyleToSelected({ fill: btn.dataset.fill });
+        });
+      });
+
+      document.querySelectorAll('#stroke-width-control .seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#stroke-width-control .seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyStyleToSelected({ strokeWidth: parseFloat(btn.dataset.width) });
+        });
+      });
+
+      document.querySelectorAll('#stroke-style-control .seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#stroke-style-control .seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyStyleToSelected({ strokeStyle: btn.dataset.style });
+        });
+      });
+
+      document.querySelectorAll('#arrow-head-control .seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#arrow-head-control .seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyStyleToSelected({ arrowHead: btn.dataset.arrow });
+        });
+      });
+
+      document.querySelectorAll('#arrow-curve-control .seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#arrow-curve-control .seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyStyleToSelected({ arrowCurve: btn.dataset.curve });
+        });
+      });
+
+      document.querySelectorAll('#font-size-control .seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#font-size-control .seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyStyleToSelected({ fontSize: parseInt(btn.dataset.size, 10) });
+        });
+      });
+
+      document.getElementById('btn-undo').addEventListener('click', undo);
+      document.getElementById('btn-redo').addEventListener('click', redo);
+      document.getElementById('btn-front').addEventListener('click', bringToFront);
+      document.getElementById('btn-back').addEventListener('click', sendToBack);
+      document.getElementById('btn-duplicate').addEventListener('click', duplicateSelected);
+      document.getElementById('btn-delete').addEventListener('click', deleteSelected);
+
+      // Масштаб и сетка
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        const r = canvas.getBoundingClientRect();
+        zoomAt(r.width / 2, r.height / 2, 1.2);
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        const r = canvas.getBoundingClientRect();
+        zoomAt(r.width / 2, r.height / 2, 0.83);
+      });
+      document.getElementById('zoom-label').addEventListener('click', () => {
+        state.camera.zoom = 1;
+        updateZoomLabel();
+        render();
+      });
+      document.getElementById('btn-fit').addEventListener('click', fitToContent);
+
+      document.getElementById('btn-toggle-grid').addEventListener('click', (e) => {
+        state.showGrid = !state.showGrid;
+        e.currentTarget.style.color = state.showGrid ? 'var(--text-primary)' : 'var(--text-muted)';
+        saveToLocalStorage();
+        render();
+      });
+
+      // Экспорт в PNG с автообрезкой по границам схемы
+      document.getElementById('btn-export-png').addEventListener('click', () => {
+        if (state.elements.length === 0) {
+          showToast('Холст пуст — нечего сохранять');
+          return;
+        }
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const el of state.elements) {
+          const b = getElementBounds(el);
+          minX = Math.min(minX, b.x);
+          minY = Math.min(minY, b.y);
+          maxX = Math.max(maxX, b.x + b.w);
+          maxY = Math.max(maxY, b.y + b.h);
+        }
+        const pad = 40;
+        const w = Math.ceil(maxX - minX + pad * 2);
+        const h = Math.ceil(maxY - minY + pad * 2);
+        const scale = 2;
+
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = w * scale;
+        offCanvas.height = h * scale;
+        const offCtx = offCanvas.getContext('2d');
+
+        // Временно подменяем контекст отрисовки
+        const prevCtx = ctx;
+        const prevCam = { ...state.camera };
+        const prevSel = new Set(state.selectedIds);
+
+        state.selectedIds.clear();
+        offCtx.scale(scale, scale);
+        offCtx.fillStyle = '#1e1e1e';
+        offCtx.fillRect(0, 0, w, h);
+        offCtx.translate(-minX + pad, -minY + pad);
+
+        // Отрисовка элементов во временный холст
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = offCanvas.width;
+        tempCanvas.height = offCanvas.height;
+
+        // Перерисовываем элементы напрямую
+        const origDraw = drawElement;
+        offCtx.save();
+        for (const el of state.elements) {
+          // Используем основной ctx через временную подмену трансформации
+        }
+        offCtx.restore();
+
+        // Чистый рендер через основной canvas с временной камерой
+        canvas.width = w * scale;
+        canvas.height = h * scale;
+        state.camera = { x: (-minX + pad) * scale, y: (-minY + pad) * scale, zoom: scale };
+        const savedGrid = state.showGrid;
+        state.showGrid = false;
+
+        ctx.save();
+        ctx.fillStyle = '#1e1e1e';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.translate(state.camera.x, state.camera.y);
+        ctx.scale(state.camera.zoom, state.camera.zoom);
+        for (const el of state.elements) drawElement(el);
+        ctx.restore();
+
+        const dataUrl = canvas.toDataURL('image/png');
+
+        // Возвращаем размеры и состояние экрана
+        state.camera = prevCam;
+        state.selectedIds = prevSel;
+        state.showGrid = savedGrid;
+        resizeCanvas();
+
+        const link = document.createElement('a');
+        link.download = `flowcanvas_${new Date().toISOString().slice(0, 10)}.png`;
+        link.href = dataUrl;
+        link.click();
+        showToast('Схема сохранена в PNG');
+      });
+
+      // Экспорт / Импорт JSON
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const payload = JSON.stringify({
+          app: 'FlowCanvas',
+          version: 1,
+          elements: state.elements
+        }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `flowcanvas_scene_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Файл сцены JSON скачан');
+      });
+
+      document.getElementById('btn-import-json').addEventListener('click', () => {
+        document.getElementById('file-import-input').click();
+      });
+
+      document.getElementById('file-import-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed.elements)) {
+              state.elements = parsed.elements;
+              state.selectedIds.clear();
+              updateInspectorVisibility();
+              commitHistory();
+              fitToContent();
+              showToast('Сцена успешно загружена');
+            } else {
+              showToast('Неверный формат файла JSON');
+            }
+          } catch (err) {
+            showToast('Ошибка чтения файла');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Модальное окно очистки холста
+      const clearModal = document.getElementById('clear-modal');
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        clearModal.classList.add('open');
+      });
+      document.getElementById('btn-cancel-clear').addEventListener('click', () => {
+        clearModal.classList.remove('open');
+      });
+      document.getElementById('btn-confirm-clear').addEventListener('click', () => {
+        state.elements = [];
+        state.selectedIds.clear();
+        updateInspectorVisibility();
+        commitHistory();
+        render();
+        clearModal.classList.remove('open');
+        showToast('Холст очищен');
+      });
+
+      // =========================================================================
+      // 12. ИНИЦИАЛИЗАЦИЯ
+      // =========================================================================
+      window.addEventListener('resize', resizeCanvas);
+
+      const loaded = loadFromLocalStorage();
+      if (!loaded) {
+        seedWelcomeDiagram();
+      }
+      document.getElementById('btn-toggle-grid').style.color = state.showGrid ? 'var(--text-primary)' : 'var(--text-muted)';
+      updateZoomLabel();
+      commitHistory();
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>
