@@ -171,7 +171,7 @@ function sampleBezierPoints(geom, steps = 28) {
     const mt = 1 - t;
     pts.push({
       x: mt * mt * mt * geom.x1 + 3 * mt * mt * t * geom.cp1.x + 3 * mt * t * t * geom.cp2.x + t * t * t * geom.x2,
-      y: mt * mt * mt * geom.y1 + 3 * mt * mt * t * geom.cp1.y + 3 * mt * t * t * geom.cp2.y + t * t * t * geom.x2
+      y: mt * mt * mt * geom.y1 + 3 * mt * mt * t * geom.cp1.y + 3 * mt * t * t * geom.cp2.y + t * t * t * geom.y2
     });
   }
   return pts;
