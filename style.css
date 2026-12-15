@@ -288,6 +288,29 @@ body {
   color: var(--text-main);
 }
 
+.venn-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+.venn-icon-btn svg {
+  width: 22px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.4;
+}
+
+.venn-icon-btn svg .v-fill {
+  fill: var(--accent);
+  stroke: none;
+}
+
+/* Якорь ниже (не трогать): */
+.shape-text-input {
+
 .shape-text-input {
   width: 100%;
   min-height: 52px;
