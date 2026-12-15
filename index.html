@@ -18,6 +18,7 @@
     --accent-hover: #007be5;
     --accent-soft: rgba(13, 153, 255, 0.16);
     --curve-handle: #a259ff;
+    --green: #14ae5c;
     --danger: #f24822;
     --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -50,7 +51,6 @@
     touch-action: none;
   }
 
-  /* Floating Top-Left Brand & File Menu */
   .hud-top-left {
     position: fixed;
     top: 12px;
@@ -122,16 +122,11 @@
     pointer-events: none;
   }
 
-  .icon-btn.primary {
-    background: var(--accent);
-    color: #fff;
+  .icon-btn.active-pill {
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 
-  .icon-btn.primary:hover {
-    background: var(--accent-hover);
-  }
-
-  /* Center Figma-like Floating Toolbar */
   .toolbar-center {
     position: fixed;
     top: 12px;
@@ -198,19 +193,26 @@
     flex-shrink: 0;
   }
 
-  /* Right Properties Inspector */
   .inspector {
     position: fixed;
     top: 64px;
     right: 12px;
-    width: 248px;
+    width: 256px;
     padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 11px;
     z-index: 20;
     max-height: calc(100vh - 120px);
     overflow-y: auto;
+  }
+
+  .inspector::-webkit-scrollbar {
+    width: 5px;
+  }
+  .inspector::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 99px;
   }
 
   .insp-section {
@@ -294,7 +296,7 @@
 
   .shape-text-input {
     width: 100%;
-    min-height: 54px;
+    min-height: 52px;
     max-height: 110px;
     resize: vertical;
     background: var(--bg-input);
@@ -332,16 +334,9 @@
     padding: 0;
   }
 
-  input[type="color"]::-webkit-color-swatch-wrapper {
-    padding: 0;
-  }
+  input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type="color"]::-webkit-color-swatch { border: none; border-radius: 5px; }
 
-  input[type="color"]::-webkit-color-swatch {
-    border: none;
-    border-radius: 5px;
-  }
-
-  /* Bottom Zoom & Shortcuts Bar */
   .hud-bottom-right {
     position: fixed;
     bottom: 12px;
@@ -376,7 +371,6 @@
     color: var(--text-main);
   }
 
-  /* Inline Text Editor Overlay */
   #textEditorOverlay {
     position: fixed;
     display: none;
@@ -396,7 +390,31 @@
     overflow: hidden;
   }
 
-  @media (max-width: 820px) {
+  .toast {
+    position: fixed;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: var(--bg-panel);
+    border: 1px solid var(--accent);
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 7px 14px;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: 0.18s;
+    z-index: 60;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (max-width: 860px) {
     .hud-bottom-left { display: none; }
     .inspector {
       top: auto;
@@ -406,10 +424,10 @@
       width: auto;
       flex-direction: row;
       overflow-x: auto;
-      max-height: 195px;
+      max-height: 205px;
     }
     .insp-section {
-      min-width: 190px;
+      min-width: 195px;
       border-bottom: none;
       border-right: 1px solid var(--border);
       padding-bottom: 0;
@@ -423,6 +441,7 @@
 
 <canvas id="boardCanvas"></canvas>
 <textarea id="textEditorOverlay" rows="1" placeholder="Введите текст..."></textarea>
+<div class="toast" id="toast">Готово</div>
 
 <!-- Top Left: Brand & History / Export -->
 <div class="hud-top-left">
@@ -434,7 +453,8 @@
     <button class="icon-btn" id="btnUndo" title="Отменить (Ctrl+Z)">↶</button>
     <button class="icon-btn" id="btnRedo" title="Повторить (Ctrl+Y)">↷</button>
     <div class="toolbar-sep"></div>
-    <button class="icon-btn" id="btnExportPng" title="Сохранить схему в PNG">PNG</button>
+    <button class="icon-btn" id="btnCopyPng" title="Копировать PNG в буфер обмена">Копировать PNG</button>
+    <button class="icon-btn" id="btnExportPng" title="Скачать PNG-файл">PNG</button>
     <button class="icon-btn" id="btnExportJson" title="Экспорт проекта JSON">JSON</button>
     <label class="icon-btn" title="Открыть JSON" style="cursor:pointer;">
       Открыть
@@ -505,6 +525,21 @@
     <div class="swatch-grid" id="swatchGrid"></div>
   </div>
 
+  <!-- Venn / Intersection Fill Section (appears when 2 shapes selected or existing intersection selected) -->
+  <div class="insp-section" id="vennSection" style="display:none;">
+    <div class="insp-label">
+      <span>Пересечение фигур</span>
+      <input type="color" id="vennColorPicker" value="#0d99ff" title="Цвет зоны пересечения">
+    </div>
+    <div class="seg-row" id="vennModeGroup">
+      <button class="seg-btn active" data-vmode="none" title="Без заливки пересечения">Нет</button>
+      <button class="seg-btn" data-vmode="inner" title="Только пересечение (A ∩ B)">A ∩ B</button>
+      <button class="seg-btn" data-vmode="left" title="Только левая (A \ B)">A \ B</button>
+      <button class="seg-btn" data-vmode="right" title="Только правая (B \ A)">B \ A</button>
+      <button class="seg-btn" data-vmode="xor" title="Кроме центра (A ⊕ B)">A ⊕ B</button>
+    </div>
+  </div>
+
   <!-- Pinned Text Inside Shape Section -->
   <div class="insp-section" id="shapeTextSection" style="display:none;">
     <div class="insp-label">
@@ -513,9 +548,9 @@
     </div>
     <textarea id="shapeTextInput" class="shape-text-input" placeholder="Подпись внутри фигуры..."></textarea>
     <div class="seg-row" id="textAlignGroup">
-      <button class="seg-btn" data-align="left" title="По левому краю">Слева</button>
-      <button class="seg-btn active" data-align="center" title="По центру">По центру</button>
-      <button class="seg-btn" data-align="right" title="По правому краю">Справа</button>
+      <button class="seg-btn" data-align="left">Слева</button>
+      <button class="seg-btn active" data-align="center">По центру</button>
+      <button class="seg-btn" data-align="right">Справа</button>
     </div>
   </div>
 
@@ -531,7 +566,7 @@
   <div class="insp-section" id="strokeSection">
     <div class="insp-label">
       <span>Толщина линии</span>
-      <span id="strokeValLabel" style="font-family:var(--mono); color:var(--text-main);">2 px</span>
+      <span id="strokeValLabel" style="font-family:var(--mono); color:var(--text-main);">2.5 px</span>
     </div>
     <div class="seg-row" id="strokeWidthGroup">
       <button class="seg-btn" data-width="1.5">1.5</button>
@@ -574,7 +609,14 @@
   </div>
 
   <div class="insp-section" id="selectionActions" style="display:none;">
-    <div class="insp-label"><span>Выделенный объект</span></div>
+    <div class="insp-label">
+      <span id="selectionCountLabel">Выделение</span>
+      <button class="icon-btn" id="btnToggleLock" style="height:20px; font-size:10.5px; padding:0 6px; background:var(--bg-input);" title="Заблокировать от перемещения">Замок</button>
+    </div>
+    <div class="row-between" id="groupRow" style="display:none;">
+      <button class="icon-btn" id="btnGroup" style="flex:1; background:var(--accent-soft); color:var(--accent);">Группа (Ctrl+G)</button>
+      <button class="icon-btn" id="btnUngroup" style="flex:1; background:var(--bg-input);">Разгрупп.</button>
+    </div>
     <div class="row-between">
       <button class="icon-btn" id="btnBringFront" style="flex:1; background:var(--bg-input);">Наверх</button>
       <button class="icon-btn" id="btnSendBack" style="flex:1; background:var(--bg-input);">Вниз</button>
@@ -588,9 +630,10 @@
 
 <!-- Bottom Left: Hints -->
 <div class="panel-box hud-bottom-left">
-  <span><span class="kbd">2×клик</span> текст в фигуре</span>
+  <span><span class="kbd">2×клик</span> текст в фигуре / стрелке</span>
+  <span><span class="kbd">Shift</span> мультивыбор</span>
+  <span><span class="kbd">Ctrl+G</span> группа</span>
   <span><span class="kbd">Пробел</span> рука</span>
-  <span><span class="kbd">Колесо</span> зум</span>
 </div>
 
 <!-- Bottom Right: Zoom Controls -->
@@ -615,11 +658,12 @@
     '#7c8db5', '#383838'
   ];
 
-  const STORAGE_KEY = 'canvas_board_v1';
+  const STORAGE_KEY = 'canvas_board_v2';
 
   let state = {
     elements: [],
-    selectedId: null,
+    intersections: [], // { id, aId, bId, mode: 'inner'|'left'|'right'|'xor', color }
+    selectedIds: [],
     tool: 'select',
     camera: { x: 0, y: 0, zoom: 1 },
     style: {
@@ -646,19 +690,39 @@
   let isDrawing = false;
   let draftEl = null;
 
+  let isMarquee = false;
+  let marqueeStart = { x: 0, y: 0 };
+  let marqueeEnd = { x: 0, y: 0 };
+
   let isDragging = false;
   let dragMode = null; // 'move' | 'resize' | 'arrowStart' | 'arrowEnd' | 'arrowCurve'
   let activeHandle = null;
   let dragStartWorld = { x: 0, y: 0 };
-  let origElement = null;
+  let origElementsMap = new Map();
 
-  let editingElementId = null;
-  let hoveredSnap = null; // { elementId, side, x, y }
+  let activeSnapGuides = []; // { type: 'v'|'h', pos: number }
+  let editingTarget = null; // { id, kind: 'element' | 'arrowLabel' }
+  let hoveredSnap = null;
   let hoveredElementId = null;
 
-  // --- Geometry & Port Helpers ---
+  let clipboardElements = [];
+  let lastMouseWorld = { x: 100, y: 100 };
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  // --- Geometry & Shape Helpers ---
   function isConnectableShape(el) {
     return el && (el.type === 'rect' || el.type === 'ellipse' || el.type === 'diamond' || el.type === 'sticky');
+  }
+
+  function isBooleanShape(el) {
+    return el && (el.type === 'rect' || el.type === 'ellipse' || el.type === 'diamond');
   }
 
   function getShapeBounds(el) {
@@ -668,6 +732,25 @@
       w: Math.abs(el.w || 0),
       h: Math.abs(el.h || 0)
     };
+  }
+
+  function buildShapePath(targetCtx, el) {
+    const b = getShapeBounds(el);
+    targetCtx.beginPath();
+    if (el.type === 'rect' || el.type === 'sticky') {
+      const r = Math.min(10, b.w / 4, b.h / 4);
+      targetCtx.roundRect(b.x, b.y, b.w, b.h, r);
+    } else if (el.type === 'ellipse') {
+      targetCtx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
+    } else if (el.type === 'diamond') {
+      const cx = b.x + b.w / 2;
+      const cy = b.y + b.h / 2;
+      targetCtx.moveTo(cx, b.y);
+      targetCtx.lineTo(b.x + b.w, cy);
+      targetCtx.lineTo(cx, b.y + b.h);
+      targetCtx.lineTo(b.x, cy);
+      targetCtx.closePath();
+    }
   }
 
   function getShapePorts(el) {
@@ -686,8 +769,7 @@
     for (let i = state.elements.length - 1; i >= 0; i--) {
       const el = state.elements[i];
       if (!isConnectableShape(el) || el.id === excludeId) continue;
-      const ports = getShapePorts(el);
-      for (const p of ports) {
+      for (const p of getShapePorts(el)) {
         const d = Math.hypot(worldPt.x - p.x, worldPt.y - p.y);
         if (d <= bestDist) {
           bestDist = d;
@@ -699,37 +781,23 @@
   }
 
   function resolveArrowEndpoints(arrow) {
-    let x1 = arrow.x;
-    let y1 = arrow.y;
-    let x2 = arrow.x2;
-    let y2 = arrow.y2;
-    let startSide = null;
-    let endSide = null;
+    let x1 = arrow.x, y1 = arrow.y, x2 = arrow.x2, y2 = arrow.y2;
+    let startSide = null, endSide = null;
 
     if (arrow.startBinding) {
       const target = state.elements.find(e => e.id === arrow.startBinding.elementId);
       if (target && isConnectableShape(target)) {
         const port = getShapePorts(target).find(p => p.side === arrow.startBinding.side);
-        if (port) {
-          x1 = port.x;
-          y1 = port.y;
-          startSide = port.side;
-        }
+        if (port) { x1 = port.x; y1 = port.y; startSide = port.side; }
       }
     }
-
     if (arrow.endBinding) {
       const target = state.elements.find(e => e.id === arrow.endBinding.elementId);
       if (target && isConnectableShape(target)) {
         const port = getShapePorts(target).find(p => p.side === arrow.endBinding.side);
-        if (port) {
-          x2 = port.x;
-          y2 = port.y;
-          endSide = port.side;
-        }
+        if (port) { x2 = port.x; y2 = port.y; endSide = port.side; }
       }
     }
-
     return { x1, y1, x2, y2, startSide, endSide };
   }
 
@@ -750,11 +818,7 @@
     if (curveMode === 'straight') {
       const mid = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
       return {
-        mode: 'straight',
-        x1, y1, x2, y2,
-        cp1: mid,
-        cp2: mid,
-        midPoint: mid,
+        mode: 'straight', x1, y1, x2, y2, cp1: mid, cp2: mid, midPoint: mid,
         startAngle: Math.atan2(y1 - y2, x1 - x2),
         endAngle: Math.atan2(y2 - y1, x2 - x1)
       };
@@ -770,16 +834,13 @@
       const pPrev = pts[pts.length - 2];
       const pNext = pts[1];
       return {
-        mode: 'elbow',
-        x1, y1, x2, y2,
-        pts,
+        mode: 'elbow', x1, y1, x2, y2, pts,
         midPoint: horizontalFirst ? { x: midX, y: (y1 + y2) / 2 } : { x: (x1 + x2) / 2, y: midY },
         startAngle: Math.atan2(y1 - pNext.y, x1 - pNext.x),
         endAngle: Math.atan2(y2 - pPrev.y, x2 - pPrev.x)
       };
     }
 
-    // Smooth cubic Bezier
     const tension = Math.max(48, Math.min(220, dist * 0.45));
     const v1 = sideVector(startSide);
     const v2 = sideVector(endSide);
@@ -800,14 +861,8 @@
       const nx = dist > 1 ? -dy / dist : 0;
       const ny = dist > 1 ? dx / dist : 0;
       const autoArc = (bend.x === 0 && bend.y === 0) ? Math.min(28, dist * 0.12) : 0;
-      cp1 = {
-        x: x1 + dx * 0.32 + nx * autoArc + bend.x,
-        y: y1 + dy * 0.32 + ny * autoArc + bend.y
-      };
-      cp2 = {
-        x: x1 + dx * 0.68 + nx * autoArc + bend.x,
-        y: y1 + dy * 0.68 + ny * autoArc + bend.y
-      };
+      cp1 = { x: x1 + dx * 0.32 + nx * autoArc + bend.x, y: y1 + dy * 0.32 + ny * autoArc + bend.y };
+      cp2 = { x: x1 + dx * 0.68 + nx * autoArc + bend.x, y: y1 + dy * 0.68 + ny * autoArc + bend.y };
     }
 
     const midPoint = {
@@ -841,7 +896,25 @@
     return pts;
   }
 
-  // --- Initialization ---
+  // --- Auto-Grow Shape Height for Inner Text (8A) ---
+  function autoAdjustShapeHeight(el) {
+    if (!el || (el.type !== 'rect' && el.type !== 'sticky')) return;
+    if (!el.text) return;
+    const b = getShapeBounds(el);
+    const pad = el.type === 'sticky' ? 14 : 12;
+    const size = el.fontSize || 16;
+    ctx.save();
+    ctx.font = `500 ${size}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
+    const innerW = Math.max(24, b.w - pad * 2);
+    const lines = wrapLines(el.text, innerW);
+    ctx.restore();
+    const neededH = Math.ceil(lines.length * size * 1.34 + pad * 2);
+    if (neededH > b.h) {
+      el.h = neededH;
+    }
+  }
+
+  // --- Init & Storage ---
   function init() {
     buildSwatches();
     resizeCanvas();
@@ -853,6 +926,7 @@
         const parsed = JSON.parse(saved);
         if (parsed && Array.isArray(parsed.elements)) {
           state.elements = parsed.elements;
+          state.intersections = Array.isArray(parsed.intersections) ? parsed.intersections : [];
           if (parsed.camera) state.camera = parsed.camera;
         }
       } catch (e) {}
@@ -875,13 +949,14 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         elements: state.elements,
+        intersections: state.intersections,
         camera: state.camera
       }));
     } catch (e) {}
   }
 
   function pushHistory() {
-    const snap = JSON.stringify(state.elements);
+    const snap = JSON.stringify({ elements: state.elements, intersections: state.intersections });
     if (history[historyIndex] === snap) return;
     history = history.slice(0, historyIndex + 1);
     history.push(snap);
@@ -894,8 +969,10 @@
   function undo() {
     if (historyIndex <= 0) return;
     historyIndex--;
-    state.elements = JSON.parse(history[historyIndex]);
-    state.selectedId = null;
+    const parsed = JSON.parse(history[historyIndex]);
+    state.elements = parsed.elements;
+    state.intersections = parsed.intersections || [];
+    state.selectedIds = [];
     updateHistoryButtons();
     syncInspectorUI();
     saveToLocal();
@@ -905,8 +982,10 @@
   function redo() {
     if (historyIndex >= history.length - 1) return;
     historyIndex++;
-    state.elements = JSON.parse(history[historyIndex]);
-    state.selectedId = null;
+    const parsed = JSON.parse(history[historyIndex]);
+    state.elements = parsed.elements;
+    state.intersections = parsed.intersections || [];
+    state.selectedIds = [];
     updateHistoryButtons();
     syncInspectorUI();
     saveToLocal();
@@ -918,7 +997,6 @@
     document.getElementById('btnRedo').disabled = historyIndex >= history.length - 1;
   }
 
-  // --- Coordinate Conversion ---
   function screenToWorld(sx, sy) {
     return {
       x: (sx - state.camera.x) / state.camera.zoom,
@@ -948,32 +1026,181 @@
     ctx.translate(state.camera.x, state.camera.y);
     ctx.scale(state.camera.zoom, state.camera.zoom);
 
+    renderSceneContent(ctx, true);
+
+    ctx.restore();
+  }
+
+  function renderSceneContent(targetCtx, interactive = true) {
+    // 1. Base elements
     for (const el of state.elements) {
-      if (el.id === editingElementId && el.type === 'text') continue;
-      drawElement(el, el.id === editingElementId);
+      const hideInner = interactive && editingTarget && editingTarget.id === el.id && editingTarget.kind === 'element';
+      if (hideInner && el.type === 'text') continue;
+      drawElement(targetCtx, el, hideInner);
     }
+
+    // 2. Boolean / Venn intersection fills (1A)
+    for (const inter of state.intersections) {
+      drawIntersectionZone(targetCtx, inter);
+    }
+
+    // 3. Re-draw strokes & inner text of shapes participating in intersections so outlines stay crisp on top
+    const intersectedIds = new Set();
+    for (const inter of state.intersections) {
+      if (inter.mode && inter.mode !== 'none') {
+        intersectedIds.add(inter.aId);
+        intersectedIds.add(inter.bId);
+      }
+    }
+    if (intersectedIds.size > 0) {
+      for (const el of state.elements) {
+        if (!intersectedIds.has(el.id)) continue;
+        const hideInner = interactive && editingTarget && editingTarget.id === el.id && editingTarget.kind === 'element';
+        drawElementOutlineAndTextOnly(targetCtx, el, hideInner);
+      }
+    }
+
+    if (!interactive) return;
 
     if (draftEl) {
-      drawElement(draftEl, false);
+      drawElement(targetCtx, draftEl, false);
     }
 
-    // Show magnetic ports when drawing/dragging an arrow or hovering a shape with arrow tool
+    // Smart alignment guides (3A)
+    if (activeSnapGuides.length > 0) {
+      drawSnapGuides(targetCtx);
+    }
+
+    // Magnetic ports for arrows
     const showPorts = state.tool === 'arrow' || (isDragging && (dragMode === 'arrowStart' || dragMode === 'arrowEnd'));
     if (showPorts) {
       for (const el of state.elements) {
         if (!isConnectableShape(el)) continue;
         if (el.id === hoveredElementId || (hoveredSnap && hoveredSnap.elementId === el.id)) {
-          drawShapePorts(el, hoveredSnap);
+          drawShapePorts(targetCtx, el, hoveredSnap);
         }
       }
     }
 
-    const sel = getSelectedElement();
-    if (sel && !editingElementId) {
-      drawSelectionOverlay(sel);
+    // Marquee selection box (2A)
+    if (isMarquee) {
+      const mx = Math.min(marqueeStart.x, marqueeEnd.x);
+      const my = Math.min(marqueeStart.y, marqueeEnd.y);
+      const mw = Math.abs(marqueeEnd.x - marqueeStart.x);
+      const mh = Math.abs(marqueeEnd.y - marqueeStart.y);
+      const inv = 1 / state.camera.zoom;
+      targetCtx.save();
+      targetCtx.fillStyle = 'rgba(13, 153, 255, 0.12)';
+      targetCtx.strokeStyle = '#0d99ff';
+      targetCtx.lineWidth = 1.2 * inv;
+      targetCtx.setLineDash([4 * inv, 3 * inv]);
+      targetCtx.fillRect(mx, my, mw, mh);
+      targetCtx.strokeRect(mx, my, mw, mh);
+      targetCtx.restore();
     }
 
-    ctx.restore();
+    // Selection overlays
+    const selectedEls = getSelectedElements();
+    if (selectedEls.length > 0 && !editingTarget) {
+      drawSelectionOverlays(targetCtx, selectedEls);
+    }
+  }
+
+  function drawIntersectionZone(targetCtx, inter) {
+    if (!inter || !inter.mode || inter.mode === 'none') return;
+    const elA = state.elements.find(e => e.id === inter.aId);
+    const elB = state.elements.find(e => e.id === inter.bId);
+    if (!elA || !elB || !isBooleanShape(elA) || !isBooleanShape(elB)) return;
+
+    const bA = getShapeBounds(elA);
+    const bB = getShapeBounds(elB);
+    const minX = Math.floor(Math.min(bA.x, bB.x) - 10);
+    const minY = Math.floor(Math.min(bA.y, bB.y) - 10);
+    const maxX = Math.ceil(Math.max(bA.x + bA.w, bB.x + bB.w) + 10);
+    const maxY = Math.ceil(Math.max(bA.y + bA.h, bB.y + bB.h) + 10);
+    const w = Math.max(4, maxX - minX);
+    const h = Math.max(4, maxY - minY);
+
+    const fillCol = hexToRgba(inter.color || '#0d99ff', 0.45);
+
+    if (inter.mode === 'inner') {
+      targetCtx.save();
+      buildShapePath(targetCtx, elA);
+      targetCtx.clip();
+      targetCtx.fillStyle = fillCol;
+      buildShapePath(targetCtx, elB);
+      targetCtx.fill();
+      targetCtx.restore();
+      return;
+    }
+
+    const off = document.createElement('canvas');
+    off.width = w;
+    off.height = h;
+    const ox = off.getContext('2d');
+    ox.translate(-minX, -minY);
+
+    if (inter.mode === 'left') {
+      ox.fillStyle = fillCol;
+      buildShapePath(ox, elA);
+      ox.fill();
+      ox.globalCompositeOperation = 'destination-out';
+      ox.fillStyle = '#000';
+      buildShapePath(ox, elB);
+      ox.fill();
+    } else if (inter.mode === 'right') {
+      ox.fillStyle = fillCol;
+      buildShapePath(ox, elB);
+      ox.fill();
+      ox.globalCompositeOperation = 'destination-out';
+      ox.fillStyle = '#000';
+      buildShapePath(ox, elA);
+      ox.fill();
+    } else if (inter.mode === 'xor') {
+      ox.fillStyle = fillCol;
+      buildShapePath(ox, elA);
+      ox.fill();
+      ox.globalCompositeOperation = 'xor';
+      buildShapePath(ox, elB);
+      ox.fill();
+    }
+
+    targetCtx.drawImage(off, minX, minY);
+  }
+
+  function drawElementOutlineAndTextOnly(targetCtx, el, hideInnerText) {
+    targetCtx.save();
+    applyStrokeStyle(targetCtx, el);
+    buildShapePath(targetCtx, el);
+    targetCtx.stroke();
+    const b = getShapeBounds(el);
+    if (el.text && !hideInnerText) {
+      if (el.type === 'rect') drawCenteredText(targetCtx, el, b.x, b.y, b.w, b.h, 12);
+      else if (el.type === 'ellipse') drawCenteredText(targetCtx, el, b.x + b.w * 0.14, b.y + b.h * 0.14, b.w * 0.72, b.h * 0.72, 6);
+      else if (el.type === 'diamond') drawCenteredText(targetCtx, el, b.x + b.w * 0.2, b.y + b.h * 0.2, b.w * 0.6, b.h * 0.6, 6);
+    }
+    targetCtx.restore();
+  }
+
+  function drawSnapGuides(targetCtx) {
+    const inv = 1 / state.camera.zoom;
+    const span = 5000;
+    targetCtx.save();
+    targetCtx.strokeStyle = '#f24822';
+    targetCtx.lineWidth = 1.1 * inv;
+    targetCtx.setLineDash([4 * inv, 3 * inv]);
+    for (const g of activeSnapGuides) {
+      targetCtx.beginPath();
+      if (g.type === 'v') {
+        targetCtx.moveTo(g.pos, -span);
+        targetCtx.lineTo(g.pos, span);
+      } else {
+        targetCtx.moveTo(-span, g.pos);
+        targetCtx.lineTo(span, g.pos);
+      }
+      targetCtx.stroke();
+    }
+    targetCtx.restore();
   }
 
   function drawDotGrid(w, h) {
@@ -995,25 +1222,25 @@
     }
   }
 
-  function drawShapePorts(el, activeSnap) {
+  function drawShapePorts(targetCtx, el, activeSnap) {
     const ports = getShapePorts(el);
     const inv = 1 / state.camera.zoom;
     for (const p of ports) {
       const isSnapped = activeSnap && activeSnap.elementId === el.id && activeSnap.side === p.side;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, (isSnapped ? 6.5 : 4.5) * inv, 0, Math.PI * 2);
-      ctx.fillStyle = isSnapped ? '#0d99ff' : '#2c2c2c';
-      ctx.fill();
-      ctx.lineWidth = 2 * inv;
-      ctx.strokeStyle = isSnapped ? '#ffffff' : '#0d99ff';
-      ctx.stroke();
-      ctx.restore();
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.arc(p.x, p.y, (isSnapped ? 6.5 : 4.5) * inv, 0, Math.PI * 2);
+      targetCtx.fillStyle = isSnapped ? '#0d99ff' : '#2c2c2c';
+      targetCtx.fill();
+      targetCtx.lineWidth = 2 * inv;
+      targetCtx.strokeStyle = isSnapped ? '#ffffff' : '#0d99ff';
+      targetCtx.stroke();
+      targetCtx.restore();
     }
   }
 
   function hexToRgba(hex, alpha) {
-    let c = hex.replace('#', '');
+    let c = (hex || '#0d99ff').replace('#', '');
     if (c.length === 3) c = c.split('').map(x => x + x).join('');
     const num = parseInt(c, 16);
     const r = (num >> 16) & 255;
@@ -1022,131 +1249,155 @@
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
-  function applyStrokeStyle(el) {
-    ctx.strokeStyle = el.color;
-    ctx.lineWidth = el.strokeWidth || 2.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+  function applyStrokeStyle(targetCtx, el) {
+    targetCtx.strokeStyle = el.color;
+    targetCtx.lineWidth = el.strokeWidth || 2.5;
+    targetCtx.lineCap = 'round';
+    targetCtx.lineJoin = 'round';
     const w = el.strokeWidth || 2.5;
-    if (el.strokeDash === 'dashed') ctx.setLineDash([w * 3.2, w * 2.4]);
-    else if (el.strokeDash === 'dotted') ctx.setLineDash([1, w * 2.2]);
-    else ctx.setLineDash([]);
+    if (el.strokeDash === 'dashed') targetCtx.setLineDash([w * 3.2, w * 2.4]);
+    else if (el.strokeDash === 'dotted') targetCtx.setLineDash([1, w * 2.2]);
+    else targetCtx.setLineDash([]);
   }
 
-  function drawElement(el, hideInnerText = false) {
-    ctx.save();
+  function drawElement(targetCtx, el, hideInnerText = false) {
+    targetCtx.save();
 
     if (el.type === 'pen') {
-      if (!el.points || el.points.length < 2) { ctx.restore(); return; }
-      applyStrokeStyle(el);
-      ctx.beginPath();
-      ctx.moveTo(el.points[0].x, el.points[0].y);
+      if (!el.points || el.points.length < 2) { targetCtx.restore(); return; }
+      applyStrokeStyle(targetCtx, el);
+      targetCtx.beginPath();
+      targetCtx.moveTo(el.points[0].x, el.points[0].y);
       for (let i = 1; i < el.points.length - 1; i++) {
         const xc = (el.points[i].x + el.points[i + 1].x) / 2;
         const yc = (el.points[i].y + el.points[i + 1].y) / 2;
-        ctx.quadraticCurveTo(el.points[i].x, el.points[i].y, xc, yc);
+        targetCtx.quadraticCurveTo(el.points[i].x, el.points[i].y, xc, yc);
       }
       const last = el.points[el.points.length - 1];
-      ctx.lineTo(last.x, last.y);
-      ctx.stroke();
+      targetCtx.lineTo(last.x, last.y);
+      targetCtx.stroke();
     }
 
     else if (el.type === 'rect') {
       const b = getShapeBounds(el);
-      const r = Math.min(10, b.w / 4, b.h / 4);
-      applyStrokeStyle(el);
-      ctx.beginPath();
-      ctx.roundRect(b.x, b.y, b.w, b.h, r);
-      fillShape(el);
-      ctx.stroke();
-      if (el.text && !hideInnerText) drawCenteredText(el, b.x, b.y, b.w, b.h, 12);
+      applyStrokeStyle(targetCtx, el);
+      buildShapePath(targetCtx, el);
+      fillShape(targetCtx, el);
+      targetCtx.stroke();
+      if (el.text && !hideInnerText) drawCenteredText(targetCtx, el, b.x, b.y, b.w, b.h, 12);
     }
 
     else if (el.type === 'ellipse') {
       const b = getShapeBounds(el);
-      applyStrokeStyle(el);
-      ctx.beginPath();
-      ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
-      fillShape(el);
-      ctx.stroke();
-      if (el.text && !hideInnerText) drawCenteredText(el, b.x + b.w * 0.14, b.y + b.h * 0.14, b.w * 0.72, b.h * 0.72, 6);
+      applyStrokeStyle(targetCtx, el);
+      buildShapePath(targetCtx, el);
+      fillShape(targetCtx, el);
+      targetCtx.stroke();
+      if (el.text && !hideInnerText) drawCenteredText(targetCtx, el, b.x + b.w * 0.14, b.y + b.h * 0.14, b.w * 0.72, b.h * 0.72, 6);
     }
 
     else if (el.type === 'diamond') {
       const b = getShapeBounds(el);
-      const cx = b.x + b.w / 2;
-      const cy = b.y + b.h / 2;
-      applyStrokeStyle(el);
-      ctx.beginPath();
-      ctx.moveTo(cx, b.y);
-      ctx.lineTo(b.x + b.w, cy);
-      ctx.lineTo(cx, b.y + b.h);
-      ctx.lineTo(b.x, cy);
-      ctx.closePath();
-      fillShape(el);
-      ctx.stroke();
-      if (el.text && !hideInnerText) drawCenteredText(el, b.x + b.w * 0.2, b.y + b.h * 0.2, b.w * 0.6, b.h * 0.6, 6);
+      applyStrokeStyle(targetCtx, el);
+      buildShapePath(targetCtx, el);
+      fillShape(targetCtx, el);
+      targetCtx.stroke();
+      if (el.text && !hideInnerText) drawCenteredText(targetCtx, el, b.x + b.w * 0.2, b.y + b.h * 0.2, b.w * 0.6, b.h * 0.6, 6);
     }
 
     else if (el.type === 'sticky') {
       const b = getShapeBounds(el);
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 6;
-      ctx.fillStyle = el.color === '#f3f3f3' ? '#ffcd29' : el.color;
-      ctx.beginPath();
-      ctx.roundRect(b.x, b.y, b.w, b.h, 8);
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
+      targetCtx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      targetCtx.shadowBlur = 14;
+      targetCtx.shadowOffsetY = 6;
+      targetCtx.fillStyle = el.color === '#f3f3f3' ? '#ffcd29' : el.color;
+      buildShapePath(targetCtx, el);
+      targetCtx.fill();
+      targetCtx.shadowColor = 'transparent';
       if (el.text && !hideInnerText) {
-        drawCenteredText({ ...el, color: '#18181b' }, b.x, b.y, b.w, b.h, 14);
+        drawCenteredText(targetCtx, { ...el, color: '#18181b' }, b.x, b.y, b.w, b.h, 14);
       }
     }
 
     else if (el.type === 'line') {
-      applyStrokeStyle(el);
-      ctx.beginPath();
-      ctx.moveTo(el.x, el.y);
-      ctx.lineTo(el.x2, el.y2);
-      ctx.stroke();
+      applyStrokeStyle(targetCtx, el);
+      targetCtx.beginPath();
+      targetCtx.moveTo(el.x, el.y);
+      targetCtx.lineTo(el.x2, el.y2);
+      targetCtx.stroke();
     }
 
     else if (el.type === 'arrow') {
       const geom = computeBezierGeometry(el);
-      applyStrokeStyle(el);
-      ctx.beginPath();
+      applyStrokeStyle(targetCtx, el);
+      targetCtx.beginPath();
       if (geom.mode === 'straight') {
-        ctx.moveTo(geom.x1, geom.y1);
-        ctx.lineTo(geom.x2, geom.y2);
+        targetCtx.moveTo(geom.x1, geom.y1);
+        targetCtx.lineTo(geom.x2, geom.y2);
       } else if (geom.mode === 'elbow') {
-        drawRoundedPolyline(geom.pts, 12);
+        drawRoundedPolyline(targetCtx, geom.pts, 12);
       } else {
-        ctx.moveTo(geom.x1, geom.y1);
-        ctx.bezierCurveTo(geom.cp1.x, geom.cp1.y, geom.cp2.x, geom.cp2.y, geom.x2, geom.y2);
+        targetCtx.moveTo(geom.x1, geom.y1);
+        targetCtx.bezierCurveTo(geom.cp1.x, geom.cp1.y, geom.cp2.x, geom.cp2.y, geom.x2, geom.y2);
       }
-      ctx.stroke();
+      targetCtx.stroke();
 
-      ctx.setLineDash([]);
+      targetCtx.setLineDash([]);
       const headLen = Math.max(10, (el.strokeWidth || 2.5) * 4.2);
       const headMode = el.arrowHead || 'end';
       if (headMode === 'end' || headMode === 'both') {
-        drawArrowHead(geom.x2, geom.y2, geom.endAngle, headLen, el.color);
+        drawArrowHead(targetCtx, geom.x2, geom.y2, geom.endAngle, headLen, el.color);
       }
       if (headMode === 'both') {
-        drawArrowHead(geom.x1, geom.y1, geom.startAngle, headLen, el.color);
+        drawArrowHead(targetCtx, geom.x1, geom.y1, geom.startAngle, headLen, el.color);
+      }
+
+      // Arrow pill badge label (4A)
+      const hideLabel = editingTarget && editingTarget.id === el.id && editingTarget.kind === 'arrowLabel';
+      if (el.label && !hideLabel) {
+        drawArrowLabelBadge(targetCtx, el, geom.midPoint);
       }
     }
 
     else if (el.type === 'text') {
-      drawFreeText(el);
+      drawFreeText(targetCtx, el);
     }
 
-    ctx.restore();
+    targetCtx.restore();
   }
 
-  function drawRoundedPolyline(pts, radius) {
+  function drawArrowLabelBadge(targetCtx, el, mid) {
+    const size = Math.max(12, (el.fontSize || 14) - 2);
+    targetCtx.save();
+    targetCtx.font = `600 ${size}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
+    const lines = String(el.label).split('\n');
+    let maxW = 20;
+    for (const l of lines) maxW = Math.max(maxW, targetCtx.measureText(l).width);
+    const lineH = size * 1.3;
+    const padX = 9;
+    const padY = 5;
+    const bw = maxW + padX * 2;
+    const bh = lines.length * lineH + padY * 2;
+
+    targetCtx.fillStyle = '#1e1e1e';
+    targetCtx.strokeStyle = el.color;
+    targetCtx.lineWidth = 1.4;
+    targetCtx.beginPath();
+    targetCtx.roundRect(mid.x - bw / 2, mid.y - bh / 2, bw, bh, 6);
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    targetCtx.fillStyle = '#f3f3f3';
+    targetCtx.textAlign = 'center';
+    targetCtx.textBaseline = 'middle';
+    const startY = mid.y - ((lines.length - 1) * lineH) / 2;
+    lines.forEach((l, i) => targetCtx.fillText(l, mid.x, startY + i * lineH));
+    targetCtx.restore();
+  }
+
+  function drawRoundedPolyline(targetCtx, pts, radius) {
     if (!pts || pts.length < 2) return;
-    ctx.moveTo(pts[0].x, pts[0].y);
+    targetCtx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length - 1; i++) {
       const p0 = pts[i - 1];
       const p1 = pts[i];
@@ -1159,110 +1410,95 @@
       const sy = p1.y - ((p1.y - p0.y) / d1) * r;
       const ex = p1.x + ((p2.x - p1.x) / d2) * r;
       const ey = p1.y + ((p2.y - p1.y) / d2) * r;
-      ctx.lineTo(sx, sy);
-      ctx.quadraticCurveTo(p1.x, p1.y, ex, ey);
+      targetCtx.lineTo(sx, sy);
+      targetCtx.quadraticCurveTo(p1.x, p1.y, ex, ey);
     }
     const last = pts[pts.length - 1];
-    ctx.lineTo(last.x, last.y);
+    targetCtx.lineTo(last.x, last.y);
   }
 
-  function fillShape(el) {
+  function fillShape(targetCtx, el) {
     const mode = el.fillStyle || 'soft';
     if (mode === 'none') return;
-    ctx.fillStyle = mode === 'solid' ? el.color : hexToRgba(el.color, 0.16);
-    ctx.fill();
+    targetCtx.fillStyle = mode === 'solid' ? el.color : hexToRgba(el.color, 0.16);
+    targetCtx.fill();
   }
 
-  function drawArrowHead(tipX, tipY, angle, len, color) {
-    ctx.save();
-    ctx.fillStyle = color;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(tipX, tipY);
-    ctx.lineTo(tipX - len * Math.cos(angle - Math.PI / 6.5), tipY - len * Math.sin(angle - Math.PI / 6.5));
-    ctx.lineTo(tipX - len * 0.78 * Math.cos(angle), tipY - len * 0.78 * Math.sin(angle));
-    ctx.lineTo(tipX - len * Math.cos(angle + Math.PI / 6.5), tipY - len * Math.sin(angle + Math.PI / 6.5));
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+  function drawArrowHead(targetCtx, tipX, tipY, angle, len, color) {
+    targetCtx.save();
+    targetCtx.fillStyle = color;
+    targetCtx.strokeStyle = color;
+    targetCtx.lineWidth = 1.5;
+    targetCtx.beginPath();
+    targetCtx.moveTo(tipX, tipY);
+    targetCtx.lineTo(tipX - len * Math.cos(angle - Math.PI / 6.5), tipY - len * Math.sin(angle - Math.PI / 6.5));
+    targetCtx.lineTo(tipX - len * 0.78 * Math.cos(angle), tipY - len * 0.78 * Math.sin(angle));
+    targetCtx.lineTo(tipX - len * Math.cos(angle + Math.PI / 6.5), tipY - len * Math.sin(angle + Math.PI / 6.5));
+    targetCtx.closePath();
+    targetCtx.fill();
+    targetCtx.stroke();
+    targetCtx.restore();
   }
 
   function wrapLines(text, maxWidth) {
     const rawLines = String(text || '').split('\n');
     const result = [];
     for (const raw of rawLines) {
-      if (!raw) {
-        result.push('');
-        continue;
-      }
+      if (!raw) { result.push(''); continue; }
       const words = raw.split(' ');
       let current = '';
       for (const word of words) {
         const test = current ? current + ' ' + word : word;
-        if (ctx.measureText(test).width <= maxWidth || !current) {
-          current = test;
-        } else {
-          result.push(current);
-          current = word;
-        }
+        if (ctx.measureText(test).width <= maxWidth || !current) current = test;
+        else { result.push(current); current = word; }
       }
       if (current) result.push(current);
     }
     return result;
   }
 
-  function drawCenteredText(el, x, y, w, h, pad = 10) {
+  function drawCenteredText(targetCtx, el, x, y, w, h, pad = 10) {
     const size = el.fontSize || 16;
     const align = el.textAlign || 'center';
-    ctx.font = `500 ${size}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-    ctx.fillStyle = (el.fillStyle === 'solid' && el.type !== 'sticky') ? getContrastText(el.color) : (el.color === '#383838' ? '#f3f3f3' : (el.type === 'sticky' ? '#18181b' : '#f3f3f3'));
+    targetCtx.font = `500 ${size}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
+    targetCtx.fillStyle = (el.fillStyle === 'solid' && el.type !== 'sticky')
+      ? getContrastText(el.color)
+      : (el.type === 'sticky' ? '#18181b' : '#f3f3f3');
 
     const innerW = Math.max(20, w - pad * 2);
     const lines = wrapLines(el.text, innerW);
     const lineHeight = size * 1.32;
     const totalH = lines.length * lineHeight;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x + 2, y + 2, Math.max(4, w - 4), Math.max(4, h - 4));
-    ctx.clip();
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.rect(x + 2, y + 2, Math.max(4, w - 4), Math.max(4, h - 4));
+    targetCtx.clip();
 
-    ctx.textBaseline = 'middle';
+    targetCtx.textBaseline = 'middle';
     let textX = x + w / 2;
-    if (align === 'left') {
-      ctx.textAlign = 'left';
-      textX = x + pad;
-    } else if (align === 'right') {
-      ctx.textAlign = 'right';
-      textX = x + w - pad;
-    } else {
-      ctx.textAlign = 'center';
-    }
+    if (align === 'left') { targetCtx.textAlign = 'left'; textX = x + pad; }
+    else if (align === 'right') { targetCtx.textAlign = 'right'; textX = x + w - pad; }
+    else { targetCtx.textAlign = 'center'; }
 
     const startY = y + h / 2 - totalH / 2 + lineHeight / 2;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, textX, startY + idx * lineHeight);
-    });
-    ctx.restore();
+    lines.forEach((line, idx) => targetCtx.fillText(line, textX, startY + idx * lineHeight));
+    targetCtx.restore();
   }
 
-  function drawFreeText(el) {
+  function drawFreeText(targetCtx, el) {
     const size = el.fontSize || 18;
-    ctx.font = `500 ${size}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-    ctx.fillStyle = el.color;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
+    targetCtx.font = `500 ${size}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
+    targetCtx.fillStyle = el.color;
+    targetCtx.textAlign = 'left';
+    targetCtx.textBaseline = 'top';
     const lines = (el.text || '').split('\n');
     const lineHeight = size * 1.35;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, el.x, el.y + idx * lineHeight);
-    });
+    lines.forEach((line, idx) => targetCtx.fillText(line, el.x, el.y + idx * lineHeight));
   }
 
   function getContrastText(hex) {
-    let c = hex.replace('#', '');
+    let c = (hex || '#0d99ff').replace('#', '');
     if (c.length === 3) c = c.split('').map(x => x + x).join('');
     const num = parseInt(c, 16);
     const r = (num >> 16) & 255;
@@ -1277,9 +1513,10 @@
       return getShapeBounds(el);
     }
     if (el.type === 'line') {
-      const minX = Math.min(el.x, el.x2);
-      const minY = Math.min(el.y, el.y2);
-      return { x: minX, y: minY, w: Math.abs(el.x2 - el.x), h: Math.abs(el.y2 - el.y) };
+      return {
+        x: Math.min(el.x, el.x2), y: Math.min(el.y, el.y2),
+        w: Math.abs(el.x2 - el.x), h: Math.abs(el.y2 - el.y)
+      };
     }
     if (el.type === 'arrow') {
       const geom = computeBezierGeometry(el);
@@ -1290,6 +1527,12 @@
         if (p.y < minY) minY = p.y;
         if (p.x > maxX) maxX = p.x;
         if (p.y > maxY) maxY = p.y;
+      }
+      if (el.label) {
+        minX = Math.min(minX, geom.midPoint.x - 40);
+        maxX = Math.max(maxX, geom.midPoint.x + 40);
+        minY = Math.min(minY, geom.midPoint.y - 16);
+        maxY = Math.max(maxY, geom.midPoint.y + 16);
       }
       return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
     }
@@ -1314,73 +1557,127 @@
     return { x: 0, y: 0, w: 0, h: 0 };
   }
 
-  function drawSelectionOverlay(el) {
+  function getGroupBounds(els) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const el of els) {
+      const b = getElementBounds(el);
+      minX = Math.min(minX, b.x);
+      minY = Math.min(minY, b.y);
+      maxX = Math.max(maxX, b.x + b.w);
+      maxY = Math.max(maxY, b.y + b.h);
+    }
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  }
+
+  function drawSelectionOverlays(targetCtx, selectedEls) {
     const inv = 1 / state.camera.zoom;
 
-    if (el.type === 'line') {
-      drawHandle(el.x, el.y, inv, '#0d99ff');
-      drawHandle(el.x2, el.y2, inv, '#0d99ff');
+    if (selectedEls.length === 1) {
+      const el = selectedEls[0];
+      const strokeCol = el.locked ? '#ffcd29' : '#0d99ff';
+
+      if (el.type === 'line') {
+        if (!el.locked) {
+          drawHandle(targetCtx, el.x, el.y, inv, strokeCol);
+          drawHandle(targetCtx, el.x2, el.y2, inv, strokeCol);
+        }
+        return;
+      }
+
+      if (el.type === 'arrow') {
+        const geom = computeBezierGeometry(el);
+        if (!el.locked && geom.mode === 'smooth') {
+          targetCtx.save();
+          targetCtx.strokeStyle = 'rgba(162, 89, 255, 0.35)';
+          targetCtx.lineWidth = 1 * inv;
+          targetCtx.setLineDash([3 * inv, 3 * inv]);
+          targetCtx.beginPath();
+          targetCtx.moveTo(geom.x1, geom.y1);
+          targetCtx.lineTo(geom.cp1.x, geom.cp1.y);
+          targetCtx.moveTo(geom.x2, geom.y2);
+          targetCtx.lineTo(geom.cp2.x, geom.cp2.y);
+          targetCtx.stroke();
+          targetCtx.restore();
+        }
+        if (!el.locked) {
+          drawHandle(targetCtx, geom.x1, geom.y1, inv, el.startBinding ? '#14ae5c' : '#0d99ff');
+          drawHandle(targetCtx, geom.x2, geom.y2, inv, el.endBinding ? '#14ae5c' : '#0d99ff');
+          if (geom.mode !== 'straight') {
+            drawCurveHandle(targetCtx, geom.midPoint.x, geom.midPoint.y, inv);
+          }
+        }
+        return;
+      }
+
+      const b = getElementBounds(el);
+      const pad = 4 * inv;
+      targetCtx.strokeStyle = strokeCol;
+      targetCtx.lineWidth = 1.5 * inv;
+      targetCtx.setLineDash(el.locked ? [4 * inv, 3 * inv] : []);
+      targetCtx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+      targetCtx.setLineDash([]);
+
+      if (!el.locked && isConnectableShape(el)) {
+        for (const h of getResizeHandles(b, pad)) {
+          drawHandle(targetCtx, h.x, h.y, inv, strokeCol);
+        }
+      }
+      if (el.locked) drawLockBadge(targetCtx, b.x + b.w + pad, b.y - pad, inv);
       return;
     }
 
-    if (el.type === 'arrow') {
-      const geom = computeBezierGeometry(el);
-      if (geom.mode === 'smooth') {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(162, 89, 255, 0.35)';
-        ctx.lineWidth = 1 * inv;
-        ctx.setLineDash([3 * inv, 3 * inv]);
-        ctx.beginPath();
-        ctx.moveTo(geom.x1, geom.y1);
-        ctx.lineTo(geom.cp1.x, geom.cp1.y);
-        ctx.moveTo(geom.x2, geom.y2);
-        ctx.lineTo(geom.cp2.x, geom.cp2.y);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      drawHandle(geom.x1, geom.y1, inv, el.startBinding ? '#14ae5c' : '#0d99ff');
-      drawHandle(geom.x2, geom.y2, inv, el.endBinding ? '#14ae5c' : '#0d99ff');
-      if (geom.mode !== 'straight') {
-        drawCurveHandle(geom.midPoint.x, geom.midPoint.y, inv);
-      }
-      return;
+    // Multiple elements selected
+    for (const el of selectedEls) {
+      const b = getElementBounds(el);
+      const pad = 2 * inv;
+      targetCtx.strokeStyle = el.locked ? 'rgba(255, 205, 41, 0.7)' : 'rgba(13, 153, 255, 0.65)';
+      targetCtx.lineWidth = 1 * inv;
+      targetCtx.setLineDash([]);
+      targetCtx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
     }
 
-    const b = getElementBounds(el);
-    const pad = 4 * inv;
-    ctx.strokeStyle = '#0d99ff';
-    ctx.lineWidth = 1.5 * inv;
-    ctx.setLineDash([]);
-    ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
-
-    if (el.type === 'rect' || el.type === 'ellipse' || el.type === 'diamond' || el.type === 'sticky') {
-      const handles = getResizeHandles(b, pad);
-      for (const h of handles) {
-        drawHandle(h.x, h.y, inv, '#0d99ff');
-      }
-    }
+    const gb = getGroupBounds(selectedEls);
+    const gpad = 6 * inv;
+    targetCtx.strokeStyle = '#0d99ff';
+    targetCtx.lineWidth = 1.5 * inv;
+    targetCtx.setLineDash([5 * inv, 3 * inv]);
+    targetCtx.strokeRect(gb.x - gpad, gb.y - gpad, gb.w + gpad * 2, gb.h + gpad * 2);
+    targetCtx.setLineDash([]);
   }
 
-  function drawHandle(x, y, inv, strokeColor = '#0d99ff') {
+  function drawLockBadge(targetCtx, x, y, inv) {
+    targetCtx.save();
+    targetCtx.fillStyle = '#ffcd29';
+    targetCtx.beginPath();
+    targetCtx.arc(x, y, 8 * inv, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.fillStyle = '#18181b';
+    targetCtx.font = `700 ${9 * inv}px sans-serif`;
+    targetCtx.textAlign = 'center';
+    targetCtx.textBaseline = 'middle';
+    targetCtx.fillText('L', x, y + 0.5 * inv);
+    targetCtx.restore();
+  }
+
+  function drawHandle(targetCtx, x, y, inv, strokeColor = '#0d99ff') {
     const s = 8 * inv;
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = 1.75 * inv;
-    ctx.fillRect(x - s / 2, y - s / 2, s, s);
-    ctx.strokeRect(x - s / 2, y - s / 2, s, s);
+    targetCtx.fillStyle = '#ffffff';
+    targetCtx.strokeStyle = strokeColor;
+    targetCtx.lineWidth = 1.75 * inv;
+    targetCtx.fillRect(x - s / 2, y - s / 2, s, s);
+    targetCtx.strokeRect(x - s / 2, y - s / 2, s, s);
   }
 
-  function drawCurveHandle(x, y, inv) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(x, y, 5.5 * inv, 0, Math.PI * 2);
-    ctx.fillStyle = '#a259ff';
-    ctx.fill();
-    ctx.lineWidth = 2 * inv;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
-    ctx.restore();
+  function drawCurveHandle(targetCtx, x, y, inv) {
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.arc(x, y, 5.5 * inv, 0, Math.PI * 2);
+    targetCtx.fillStyle = '#a259ff';
+    targetCtx.fill();
+    targetCtx.lineWidth = 2 * inv;
+    targetCtx.strokeStyle = '#ffffff';
+    targetCtx.stroke();
+    targetCtx.restore();
   }
 
   function getResizeHandles(b, pad = 0) {
@@ -1392,7 +1689,7 @@
     ];
   }
 
-  // --- Hit Testing ---
+  // --- Hit Testing & Selection Helpers ---
   function hitTest(wx, wy) {
     const tol = 8 / state.camera.zoom;
     for (let i = state.elements.length - 1; i >= 0; i--) {
@@ -1401,6 +1698,9 @@
         if (distToSegment(wx, wy, el.x, el.y, el.x2, el.y2) <= tol) return el;
       } else if (el.type === 'arrow') {
         const geom = computeBezierGeometry(el);
+        if (el.label && Math.hypot(wx - geom.midPoint.x, wy - geom.midPoint.y) <= 28 / state.camera.zoom) {
+          return el;
+        }
         const pts = sampleBezierPoints(geom, 32);
         for (let j = 0; j < pts.length - 1; j++) {
           if (distToSegment(wx, wy, pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y) <= tol + 2 / state.camera.zoom) {
@@ -1431,18 +1731,38 @@
     return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
   }
 
-  function getSelectedElement() {
-    return state.elements.find(e => e.id === state.selectedId) || null;
+  function getSelectedElements() {
+    return state.elements.filter(e => state.selectedIds.includes(e.id));
+  }
+
+  function getSingleSelected() {
+    const list = getSelectedElements();
+    return list.length === 1 ? list[0] : null;
+  }
+
+  function expandSelectionWithGroups(ids) {
+    const set = new Set(ids);
+    const groupIds = new Set();
+    for (const el of state.elements) {
+      if (set.has(el.id) && el.groupId) groupIds.add(el.groupId);
+    }
+    if (groupIds.size > 0) {
+      for (const el of state.elements) {
+        if (el.groupId && groupIds.has(el.groupId)) set.add(el.id);
+      }
+    }
+    return Array.from(set);
   }
 
   // --- Pointer Events ---
   canvas.addEventListener('pointerdown', (e) => {
-    if (editingElementId) commitTextEdit();
+    if (editingTarget) commitTextEdit();
     canvas.setPointerCapture(e.pointerId);
 
     const sx = e.clientX;
     const sy = e.clientY;
     const w = screenToWorld(sx, sy);
+    lastMouseWorld = w;
 
     if (e.button === 1 || state.tool === 'hand' || spacePressed) {
       isPanning = true;
@@ -1454,8 +1774,8 @@
 
     if (state.tool === 'eraser') {
       const hit = hitTest(w.x, w.y);
-      if (hit) {
-        removeElementAndDetachArrows(hit.id);
+      if (hit && !hit.locked) {
+        removeElementsByIds([hit.id]);
         pushHistory();
         syncInspectorUI();
         render();
@@ -1466,8 +1786,8 @@
 
     if (state.tool === 'text') {
       const hit = hitTest(w.x, w.y);
-      if (hit && (hit.type === 'text' || isConnectableShape(hit))) {
-        openTextEditor(hit);
+      if (hit && !hit.locked && (hit.type === 'text' || isConnectableShape(hit))) {
+        openTextEditor(hit, 'element');
         return;
       }
       const newText = {
@@ -1480,47 +1800,35 @@
         fontSize: state.style.fontSize
       };
       state.elements.push(newText);
-      state.selectedId = newText.id;
+      state.selectedIds = [newText.id];
       setTool('select');
-      openTextEditor(newText);
+      openTextEditor(newText, 'element');
       return;
     }
 
     if (state.tool === 'select') {
-      const sel = getSelectedElement();
+      const single = getSingleSelected();
       const handleTol = 11 / state.camera.zoom;
 
-      if (sel) {
-        if (sel.type === 'line') {
-          if (Math.hypot(w.x - sel.x, w.y - sel.y) <= handleTol) {
-            startDrag(sel, 'arrowStart', w);
-            return;
-          }
-          if (Math.hypot(w.x - sel.x2, w.y - sel.y2) <= handleTol) {
-            startDrag(sel, 'arrowEnd', w);
-            return;
-          }
-        } else if (sel.type === 'arrow') {
-          const geom = computeBezierGeometry(sel);
-          if (Math.hypot(w.x - geom.x1, w.y - geom.y1) <= handleTol) {
-            startDrag(sel, 'arrowStart', w);
-            return;
-          }
-          if (Math.hypot(w.x - geom.x2, w.y - geom.y2) <= handleTol) {
-            startDrag(sel, 'arrowEnd', w);
-            return;
-          }
+      if (single && !single.locked) {
+        if (single.type === 'line') {
+          if (Math.hypot(w.x - single.x, w.y - single.y) <= handleTol) { startDrag('arrowStart', w); return; }
+          if (Math.hypot(w.x - single.x2, w.y - single.y2) <= handleTol) { startDrag('arrowEnd', w); return; }
+        } else if (single.type === 'arrow') {
+          const geom = computeBezierGeometry(single);
+          if (Math.hypot(w.x - geom.x1, w.y - geom.y1) <= handleTol) { startDrag('arrowStart', w); return; }
+          if (Math.hypot(w.x - geom.x2, w.y - geom.y2) <= handleTol) { startDrag('arrowEnd', w); return; }
           if (geom.mode !== 'straight' && Math.hypot(w.x - geom.midPoint.x, w.y - geom.midPoint.y) <= handleTol) {
-            startDrag(sel, 'arrowCurve', w);
+            startDrag('arrowCurve', w);
             return;
           }
-        } else if (isConnectableShape(sel)) {
-          const b = getElementBounds(sel);
+        } else if (isConnectableShape(single)) {
+          const b = getElementBounds(single);
           const pad = 4 / state.camera.zoom;
           for (const h of getResizeHandles(b, pad)) {
             if (Math.hypot(w.x - h.x, w.y - h.y) <= handleTol) {
               activeHandle = h.name;
-              startDrag(sel, 'resize', w);
+              startDrag('resize', w);
               return;
             }
           }
@@ -1528,16 +1836,39 @@
       }
 
       const hit = hitTest(w.x, w.y);
-      state.selectedId = hit ? hit.id : null;
-      syncInspectorUI();
       if (hit) {
-        startDrag(hit, 'move', w);
+        if (e.shiftKey) {
+          if (state.selectedIds.includes(hit.id)) {
+            const groupSiblings = hit.groupId
+              ? state.elements.filter(x => x.groupId === hit.groupId).map(x => x.id)
+              : [hit.id];
+            state.selectedIds = state.selectedIds.filter(id => !groupSiblings.includes(id));
+          } else {
+            state.selectedIds = expandSelectionWithGroups([...state.selectedIds, hit.id]);
+          }
+        } else if (!state.selectedIds.includes(hit.id)) {
+          state.selectedIds = expandSelectionWithGroups([hit.id]);
+        }
+        syncInspectorUI();
+        const movable = getSelectedElements().filter(el => !el.locked);
+        if (movable.length > 0) {
+          startDrag('move', w);
+        }
+        render();
+        return;
       }
+
+      // Start marquee selection on empty space (2A)
+      if (!e.shiftKey) state.selectedIds = [];
+      isMarquee = true;
+      marqueeStart = { x: w.x, y: w.y };
+      marqueeEnd = { x: w.x, y: w.y };
+      syncInspectorUI();
       render();
       return;
     }
 
-    // Start creating new element
+    // Create new element
     isDrawing = true;
     const base = {
       id: uid(),
@@ -1566,17 +1897,14 @@
         endBinding: null,
         curveOffset: { x: 0, y: 0 },
         arrowHead: state.style.arrowHead,
-        arrowCurve: state.style.arrowCurve
+        arrowCurve: state.style.arrowCurve,
+        label: ''
       };
     } else if (state.tool === 'sticky') {
       draftEl = {
         ...base,
         color: state.style.color === '#0d99ff' ? '#ffcd29' : state.style.color,
-        x: w.x,
-        y: w.y,
-        w: 170,
-        h: 150,
-        text: ''
+        x: w.x, y: w.y, w: 170, h: 150, text: ''
       };
     } else {
       draftEl = { ...base, x: w.x, y: w.y, w: 0, h: 0, text: '' };
@@ -1588,6 +1916,7 @@
     const sx = e.clientX;
     const sy = e.clientY;
     const w = screenToWorld(sx, sy);
+    lastMouseWorld = w;
 
     if (isPanning) {
       state.camera.x = camStart.x + (sx - panStart.x);
@@ -1598,10 +1927,28 @@
 
     if (state.tool === 'eraser' && isDrawing) {
       const hit = hitTest(w.x, w.y);
-      if (hit) {
-        removeElementAndDetachArrows(hit.id);
+      if (hit && !hit.locked) {
+        removeElementsByIds([hit.id]);
         render();
       }
+      return;
+    }
+
+    if (isMarquee) {
+      marqueeEnd = { x: w.x, y: w.y };
+      const mx = Math.min(marqueeStart.x, marqueeEnd.x);
+      const my = Math.min(marqueeStart.y, marqueeEnd.y);
+      const mw = Math.abs(marqueeEnd.x - marqueeStart.x);
+      const mh = Math.abs(marqueeEnd.y - marqueeStart.y);
+      const hits = [];
+      for (const el of state.elements) {
+        const b = getElementBounds(el);
+        const overlaps = b.x <= mx + mw && b.x + b.w >= mx && b.y <= my + mh && b.y + b.h >= my;
+        if (overlaps) hits.push(el.id);
+      }
+      state.selectedIds = expandSelectionWithGroups(hits);
+      syncInspectorUI();
+      render();
       return;
     }
 
@@ -1645,32 +1992,46 @@
       return;
     }
 
-    if (isDragging && origElement) {
-      const sel = getSelectedElement();
-      if (!sel) return;
-      const dx = w.x - dragStartWorld.x;
-      const dy = w.y - dragStartWorld.y;
+    if (isDragging && origElementsMap.size > 0) {
+      let dx = w.x - dragStartWorld.x;
+      let dy = w.y - dragStartWorld.y;
+      activeSnapGuides = [];
 
       if (dragMode === 'move') {
-        if (sel.type === 'pen') {
-          sel.points = origElement.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
-        } else if (sel.type === 'line') {
-          sel.x = origElement.x + dx;
-          sel.y = origElement.y + dy;
-          sel.x2 = origElement.x2 + dx;
-          sel.y2 = origElement.y2 + dy;
-        } else if (sel.type === 'arrow') {
-          sel.startBinding = null;
-          sel.endBinding = null;
-          sel.x = origElement.x + dx;
-          sel.y = origElement.y + dy;
-          sel.x2 = origElement.x2 + dx;
-          sel.y2 = origElement.y2 + dy;
-        } else {
-          sel.x = origElement.x + dx;
-          sel.y = origElement.y + dy;
+        const movingIds = new Set(origElementsMap.keys());
+        // Smart alignment guides (3A) when moving shapes
+        const movingShapes = Array.from(origElementsMap.values()).filter(isConnectableShape);
+        if (movingShapes.length > 0 && !e.altKey) {
+          const snapRes = computeSmartSnap(movingShapes, movingIds, dx, dy);
+          dx = snapRes.dx;
+          dy = snapRes.dy;
+          activeSnapGuides = snapRes.guides;
+        }
+
+        for (const [id, orig] of origElementsMap.entries()) {
+          const el = state.elements.find(x => x.id === id);
+          if (!el || el.locked) continue;
+
+          if (el.type === 'pen') {
+            el.points = orig.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+          } else if (el.type === 'line') {
+            el.x = orig.x + dx; el.y = orig.y + dy;
+            el.x2 = orig.x2 + dx; el.y2 = orig.y2 + dy;
+          } else if (el.type === 'arrow') {
+            const startInSel = orig.startBinding && movingIds.has(orig.startBinding.elementId);
+            const endInSel = orig.endBinding && movingIds.has(orig.endBinding.elementId);
+            if (!startInSel) el.startBinding = null;
+            if (!endInSel) el.endBinding = null;
+            el.x = orig.x + dx; el.y = orig.y + dy;
+            el.x2 = orig.x2 + dx; el.y2 = orig.y2 + dy;
+          } else {
+            el.x = orig.x + dx;
+            el.y = orig.y + dy;
+          }
         }
       } else if (dragMode === 'arrowStart') {
+        const sel = getSingleSelected();
+        if (!sel) return;
         if (sel.type === 'arrow') {
           const exclude = sel.endBinding ? sel.endBinding.elementId : null;
           const snap = findNearestPort(w, exclude);
@@ -1678,19 +2039,18 @@
           hoveredElementId = isConnectableShape(hit) && hit.id !== exclude ? hit.id : null;
           hoveredSnap = snap;
           if (snap) {
-            sel.x = snap.x;
-            sel.y = snap.y;
+            sel.x = snap.x; sel.y = snap.y;
             sel.startBinding = { elementId: snap.elementId, side: snap.side };
           } else {
-            sel.x = w.x;
-            sel.y = w.y;
+            sel.x = w.x; sel.y = w.y;
             sel.startBinding = null;
           }
         } else {
-          sel.x = w.x;
-          sel.y = w.y;
+          sel.x = w.x; sel.y = w.y;
         }
       } else if (dragMode === 'arrowEnd') {
+        const sel = getSingleSelected();
+        if (!sel) return;
         if (sel.type === 'arrow') {
           const exclude = sel.startBinding ? sel.startBinding.elementId : null;
           const snap = findNearestPort(w, exclude);
@@ -1698,35 +2058,99 @@
           hoveredElementId = isConnectableShape(hit) && hit.id !== exclude ? hit.id : null;
           hoveredSnap = snap;
           if (snap) {
-            sel.x2 = snap.x;
-            sel.y2 = snap.y;
+            sel.x2 = snap.x; sel.y2 = snap.y;
             sel.endBinding = { elementId: snap.elementId, side: snap.side };
           } else {
-            sel.x2 = w.x;
-            sel.y2 = w.y;
+            sel.x2 = w.x; sel.y2 = w.y;
             sel.endBinding = null;
           }
         } else {
-          sel.x2 = w.x;
-          sel.y2 = w.y;
+          sel.x2 = w.x; sel.y2 = w.y;
         }
-      } else if (dragMode === 'arrowCurve' && sel.type === 'arrow') {
-        const baseBend = origElement.curveOffset || { x: 0, y: 0 };
-        sel.curveOffset = {
-          x: baseBend.x + dx,
-          y: baseBend.y + dy
-        };
+      } else if (dragMode === 'arrowCurve') {
+        const sel = getSingleSelected();
+        const orig = sel ? origElementsMap.get(sel.id) : null;
+        if (sel && orig) {
+          const baseBend = orig.curveOffset || { x: 0, y: 0 };
+          sel.curveOffset = { x: baseBend.x + dx, y: baseBend.y + dy };
+        }
       } else if (dragMode === 'resize') {
-        resizeElementFromHandle(sel, origElement, activeHandle, dx, dy);
+        const sel = getSingleSelected();
+        const orig = sel ? origElementsMap.get(sel.id) : null;
+        if (sel && orig) {
+          resizeElementFromHandle(sel, orig, activeHandle, dx, dy);
+        }
       }
       render();
     }
   });
 
+  function computeSmartSnap(movingOrigShapes, movingIds, dx, dy) {
+    const thresh = 6 / state.camera.zoom;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of movingOrigShapes) {
+      const b = getShapeBounds(s);
+      minX = Math.min(minX, b.x + dx);
+      minY = Math.min(minY, b.y + dy);
+      maxX = Math.max(maxX, b.x + b.w + dx);
+      maxY = Math.max(maxY, b.y + b.h + dy);
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+
+    const myX = [minX, cx, maxX];
+    const myY = [minY, cy, maxY];
+
+    let bestDx = dx, bestDy = dy;
+    let bestDistX = thresh, bestDistY = thresh;
+    let snapLineX = null, snapLineY = null;
+
+    for (const other of state.elements) {
+      if (movingIds.has(other.id) || !isConnectableShape(other)) continue;
+      const ob = getShapeBounds(other);
+      const ox = [ob.x, ob.x + ob.w / 2, ob.x + ob.w];
+      const oy = [ob.y, ob.y + ob.h / 2, ob.y + ob.h];
+
+      for (const mxVal of myX) {
+        for (const oxVal of ox) {
+          const diff = oxVal - mxVal;
+          if (Math.abs(diff) < bestDistX) {
+            bestDistX = Math.abs(diff);
+            bestDx = dx + diff;
+            snapLineX = oxVal;
+          }
+        }
+      }
+
+      for (const myVal of myY) {
+        for (const oyVal of oy) {
+          const diff = oyVal - myVal;
+          if (Math.abs(diff) < bestDistY) {
+            bestDistY = Math.abs(diff);
+            bestDy = dy + diff;
+            snapLineY = oyVal;
+          }
+        }
+      }
+    }
+
+    const guides = [];
+    if (snapLineX !== null) guides.push({ type: 'v', pos: snapLineX });
+    if (snapLineY !== null) guides.push({ type: 'h', pos: snapLineY });
+    return { dx: bestDx, dy: bestDy, guides };
+  }
+
   canvas.addEventListener('pointerup', (e) => {
     if (isPanning) {
       isPanning = false;
       canvas.style.cursor = (state.tool === 'hand' || spacePressed) ? 'grab' : 'default';
+      return;
+    }
+
+    if (isMarquee) {
+      isMarquee = false;
+      syncInspectorUI();
+      render();
       return;
     }
 
@@ -1763,29 +2187,28 @@
       }
 
       state.elements.push(draftEl);
-      state.selectedId = draftEl.id;
+      state.selectedIds = [draftEl.id];
       const created = draftEl;
       draftEl = null;
 
-      if (created.type !== 'pen') {
-        setTool('select');
-      }
+      if (created.type !== 'pen') setTool('select');
       pushHistory();
       syncInspectorUI();
       render();
 
       if (created.type === 'sticky') {
-        openTextEditor(created);
+        openTextEditor(created, 'element');
       }
       return;
     }
 
     if (isDragging) {
       isDragging = false;
-      origElement = null;
+      origElementsMap.clear();
       activeHandle = null;
       hoveredSnap = null;
       hoveredElementId = null;
+      activeSnapGuides = [];
       pushHistory();
       render();
     }
@@ -1794,11 +2217,19 @@
   canvas.addEventListener('dblclick', (e) => {
     const w = screenToWorld(e.clientX, e.clientY);
     const hit = hitTest(w.x, w.y);
-    if (hit && (hit.type === 'text' || isConnectableShape(hit))) {
-      state.selectedId = hit.id;
+    if (hit) {
+      if (hit.locked) {
+        showToast('Элемент заблокирован — снимите замок справа');
+        return;
+      }
+      state.selectedIds = [hit.id];
       syncInspectorUI();
-      openTextEditor(hit);
-    } else if (!hit) {
+      if (hit.type === 'arrow') {
+        openTextEditor(hit, 'arrowLabel');
+      } else if (hit.type === 'text' || isConnectableShape(hit)) {
+        openTextEditor(hit, 'element');
+      }
+    } else {
       const newText = {
         id: uid(),
         type: 'text',
@@ -1809,28 +2240,35 @@
         fontSize: state.style.fontSize
       };
       state.elements.push(newText);
-      state.selectedId = newText.id;
+      state.selectedIds = [newText.id];
       setTool('select');
-      openTextEditor(newText);
+      openTextEditor(newText, 'element');
     }
   });
 
-  function removeElementAndDetachArrows(id) {
-    state.elements = state.elements.filter(item => item.id !== id);
+  function removeElementsByIds(ids) {
+    const idSet = new Set(ids);
+    state.elements = state.elements.filter(item => !idSet.has(item.id));
+    state.intersections = state.intersections.filter(inter => !idSet.has(inter.aId) && !idSet.has(inter.bId));
     for (const el of state.elements) {
       if (el.type === 'arrow') {
-        if (el.startBinding && el.startBinding.elementId === id) el.startBinding = null;
-        if (el.endBinding && el.endBinding.elementId === id) el.endBinding = null;
+        if (el.startBinding && idSet.has(el.startBinding.elementId)) el.startBinding = null;
+        if (el.endBinding && idSet.has(el.endBinding.elementId)) el.endBinding = null;
       }
     }
-    if (state.selectedId === id) state.selectedId = null;
+    state.selectedIds = state.selectedIds.filter(id => !idSet.has(id));
   }
 
-  function startDrag(el, mode, worldPt) {
+  function startDrag(mode, worldPt) {
     isDragging = true;
     dragMode = mode;
     dragStartWorld = { x: worldPt.x, y: worldPt.y };
-    origElement = JSON.parse(JSON.stringify(el));
+    origElementsMap.clear();
+    for (const el of getSelectedElements()) {
+      if (!el.locked) {
+        origElementsMap.set(el.id, JSON.parse(JSON.stringify(el)));
+      }
+    }
   }
 
   function resizeElementFromHandle(el, orig, handle, dx, dy) {
@@ -1843,35 +2281,48 @@
       const nh = Math.max(minSize, orig.h - dy);
       el.x = orig.x + (orig.w - nw);
       el.y = orig.y + (orig.h - nh);
-      el.w = nw;
-      el.h = nh;
+      el.w = nw; el.h = nh;
     } else if (handle === 'ne') {
       const nw = Math.max(minSize, orig.w + dx);
       const nh = Math.max(minSize, orig.h - dy);
       el.y = orig.y + (orig.h - nh);
-      el.w = nw;
-      el.h = nh;
+      el.w = nw; el.h = nh;
     } else if (handle === 'sw') {
       const nw = Math.max(minSize, orig.w - dx);
       const nh = Math.max(minSize, orig.h + dy);
       el.x = orig.x + (orig.w - nw);
-      el.w = nw;
-      el.h = nh;
+      el.w = nw; el.h = nh;
     }
   }
 
-  // --- Inline Text Editing ---
-  function openTextEditor(el) {
-    editingElementId = el.id;
+  // --- Inline Text Editing (Shapes, Text & Arrow Labels) ---
+  function openTextEditor(el, kind = 'element') {
+    editingTarget = { id: el.id, kind };
     const zoom = state.camera.zoom;
 
-    if (el.type === 'text') {
+    if (kind === 'arrowLabel') {
+      const geom = computeBezierGeometry(el);
+      const scr = worldToScreen(geom.midPoint.x, geom.midPoint.y);
+      const boxW = Math.max(120, 140 * zoom);
+      const boxH = Math.max(32, 36 * zoom);
+      textOverlay.style.left = (scr.x - boxW / 2) + 'px';
+      textOverlay.style.top = (scr.y - boxH / 2) + 'px';
+      textOverlay.style.width = boxW + 'px';
+      textOverlay.style.height = boxH + 'px';
+      textOverlay.style.textAlign = 'center';
+      textOverlay.style.fontSize = Math.max(12, ((el.fontSize || 14) - 2) * zoom) + 'px';
+      textOverlay.style.color = '#f3f3f3';
+      textOverlay.value = el.label || '';
+    } else if (el.type === 'text') {
       const scr = worldToScreen(el.x, el.y);
       textOverlay.style.left = (scr.x - 6) + 'px';
       textOverlay.style.top = (scr.y - 6) + 'px';
       textOverlay.style.width = Math.max(180, 240 * zoom) + 'px';
       textOverlay.style.height = Math.max(38, 60 * zoom) + 'px';
       textOverlay.style.textAlign = 'left';
+      textOverlay.style.fontSize = Math.max(12, (el.fontSize || 16) * zoom) + 'px';
+      textOverlay.style.color = '#f3f3f3';
+      textOverlay.value = el.text || '';
     } else {
       const b = getElementBounds(el);
       const scr = worldToScreen(b.x, b.y);
@@ -1880,11 +2331,11 @@
       textOverlay.style.width = Math.max(90, b.w * zoom) + 'px';
       textOverlay.style.height = Math.max(46, b.h * zoom) + 'px';
       textOverlay.style.textAlign = el.textAlign || 'center';
+      textOverlay.style.fontSize = Math.max(12, (el.fontSize || 16) * zoom) + 'px';
+      textOverlay.style.color = el.type === 'sticky' ? '#18181b' : '#f3f3f3';
+      textOverlay.value = el.text || '';
     }
 
-    textOverlay.style.fontSize = Math.max(12, (el.fontSize || 16) * zoom) + 'px';
-    textOverlay.style.color = el.type === 'sticky' ? '#18181b' : '#f3f3f3';
-    textOverlay.value = el.text || '';
     textOverlay.style.display = 'block';
     render();
     setTimeout(() => {
@@ -1894,18 +2345,21 @@
   }
 
   function commitTextEdit() {
-    if (!editingElementId) return;
-    const el = state.elements.find(x => x.id === editingElementId);
+    if (!editingTarget) return;
+    const { id, kind } = editingTarget;
+    const el = state.elements.find(x => x.id === id);
     const val = textOverlay.value.trim();
-    editingElementId = null;
+    editingTarget = null;
     textOverlay.style.display = 'none';
 
     if (el) {
-      if (el.type === 'text' && !val) {
-        state.elements = state.elements.filter(x => x.id !== el.id);
-        if (state.selectedId === el.id) state.selectedId = null;
+      if (kind === 'arrowLabel') {
+        el.label = val;
+      } else if (el.type === 'text' && !val) {
+        removeElementsByIds([el.id]);
       } else {
         el.text = val;
+        autoAdjustShapeHeight(el);
       }
       pushHistory();
     }
@@ -1915,16 +2369,16 @@
 
   textOverlay.addEventListener('blur', commitTextEdit);
   textOverlay.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+    if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey || editingTarget?.kind === 'arrowLabel'))) {
       e.preventDefault();
       commitTextEdit();
     }
   });
 
-  // --- Zoom & Pan via Wheel ---
+  // --- Zoom & Pan ---
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (editingElementId) commitTextEdit();
+    if (editingTarget) commitTextEdit();
 
     const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
     const newZoom = Math.max(0.2, Math.min(4, state.camera.zoom * zoomFactor));
@@ -1963,24 +2417,17 @@
       render();
       return;
     }
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const el of state.elements) {
-      const b = getElementBounds(el);
-      minX = Math.min(minX, b.x);
-      minY = Math.min(minY, b.y);
-      maxX = Math.max(maxX, b.x + b.w);
-      maxY = Math.max(maxY, b.y + b.h);
-    }
-    const contentW = Math.max(100, maxX - minX);
-    const contentH = Math.max(100, maxY - minY);
+    const gb = getGroupBounds(state.elements);
+    const contentW = Math.max(100, gb.w);
+    const contentH = Math.max(100, gb.h);
     const pad = 90;
     const zoom = Math.max(0.25, Math.min(1.5, Math.min(
       (window.innerWidth - pad * 2) / contentW,
       (window.innerHeight - pad * 2) / contentH
     )));
     state.camera.zoom = zoom;
-    state.camera.x = (window.innerWidth - contentW * zoom) / 2 - minX * zoom;
-    state.camera.y = (window.innerHeight - contentH * zoom) / 2 - minY * zoom;
+    state.camera.x = (window.innerWidth - contentW * zoom) / 2 - gb.x * zoom;
+    state.camera.y = (window.innerHeight - contentH * zoom) / 2 - gb.y * zoom;
     updateZoomLabel();
     saveToLocal();
     render();
@@ -2004,7 +2451,7 @@
   });
 
   window.addEventListener('keydown', (e) => {
-    if (editingElementId) return;
+    if (editingTarget) return;
     const tag = document.activeElement ? document.activeElement.tagName : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -2014,25 +2461,52 @@
       return;
     }
 
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    const ctrl = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+
+    if (ctrl && key === 'a') {
+      e.preventDefault();
+      state.selectedIds = state.elements.map(el => el.id);
+      syncInspectorUI();
+      render();
+      return;
+    }
+
+    if (ctrl && key === 'z') {
       e.preventDefault();
       if (e.shiftKey) redo();
       else undo();
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    if (ctrl && key === 'y') {
       e.preventDefault();
       redo();
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+    if (ctrl && key === 'g') {
+      e.preventDefault();
+      if (e.shiftKey) ungroupSelected();
+      else groupSelected();
+      return;
+    }
+    if (ctrl && key === 'c') {
+      e.preventDefault();
+      copySelectionToInternalClipboard();
+      return;
+    }
+    if (ctrl && key === 'v') {
+      e.preventDefault();
+      pasteFromInternalClipboard();
+      return;
+    }
+    if (ctrl && key === 'd') {
       e.preventDefault();
       duplicateSelected();
       return;
     }
 
     if (e.key === 'Delete' || e.key === 'Backspace') {
-      if (state.selectedId) {
+      if (state.selectedIds.length > 0) {
         e.preventDefault();
         deleteSelected();
       }
@@ -2044,9 +2518,8 @@
       l: 'line', r: 'rect', d: 'diamond', o: 'ellipse',
       t: 'text', s: 'sticky', e: 'eraser'
     };
-    const k = e.key.toLowerCase();
-    if (keyMap[k] && !e.ctrlKey && !e.metaKey) {
-      setTool(keyMap[k]);
+    if (keyMap[key] && !ctrl) {
+      setTool(keyMap[key]);
     }
   });
 
@@ -2075,43 +2548,103 @@
     document.querySelectorAll('.swatch').forEach(s => {
       s.classList.toggle('active', s.dataset.color.toLowerCase() === hex.toLowerCase());
     });
-    const sel = getSelectedElement();
-    if (sel) {
-      sel.color = hex;
+    const selected = getSelectedElements().filter(el => !el.locked);
+    if (selected.length > 0) {
+      selected.forEach(el => { el.color = hex; });
       pushHistory();
       render();
     }
   }
 
-  document.getElementById('customColorPicker').addEventListener('input', (e) => {
-    applyColor(e.target.value);
+  document.getElementById('customColorPicker').addEventListener('input', (e) => applyColor(e.target.value));
+
+  // Venn / Intersection controls (1A)
+  function getActiveIntersectionPair() {
+    const selectedShapes = getSelectedElements().filter(isBooleanShape);
+    if (selectedShapes.length === 2) {
+      const [a, b] = selectedShapes;
+      let existing = state.intersections.find(it =>
+        (it.aId === a.id && it.bId === b.id) || (it.aId === b.id && it.bId === a.id)
+      );
+      return { a, b, existing };
+    }
+    if (selectedShapes.length === 1) {
+      const s = selectedShapes[0];
+      const existing = state.intersections.find(it => it.aId === s.id || it.bId === s.id);
+      if (existing) {
+        const a = state.elements.find(e => e.id === existing.aId);
+        const b = state.elements.find(e => e.id === existing.bId);
+        if (a && b) return { a, b, existing };
+      }
+    }
+    return null;
+  }
+
+  bindSegmentGroup('vennModeGroup', 'vmode', (mode) => {
+    const pair = getActiveIntersectionPair();
+    if (!pair) return;
+    if (mode === 'none') {
+      if (pair.existing) {
+        state.intersections = state.intersections.filter(it => it.id !== pair.existing.id);
+      }
+    } else {
+      const color = document.getElementById('vennColorPicker').value || state.style.color;
+      if (pair.existing) {
+        pair.existing.mode = mode;
+        pair.existing.color = color;
+      } else {
+        state.intersections.push({
+          id: 'venn_' + uid(),
+          aId: pair.a.id,
+          bId: pair.b.id,
+          mode,
+          color
+        });
+      }
+    }
+    pushHistory();
+    syncInspectorUI();
+    render();
   });
 
-  // Pinned text inside shape controls
+  document.getElementById('vennColorPicker').addEventListener('input', (e) => {
+    const pair = getActiveIntersectionPair();
+    if (!pair) return;
+    if (pair.existing) {
+      pair.existing.color = e.target.value;
+      saveToLocal();
+      render();
+    }
+  });
+
+  document.getElementById('vennColorPicker').addEventListener('change', () => pushHistory());
+
+  // Pinned text inside shape controls (with 8A auto-grow)
   const shapeTextInput = document.getElementById('shapeTextInput');
   shapeTextInput.addEventListener('input', (e) => {
-    const sel = getSelectedElement();
-    if (sel && isConnectableShape(sel)) {
+    const sel = getSingleSelected();
+    if (sel && !sel.locked && isConnectableShape(sel)) {
       sel.text = e.target.value;
+      autoAdjustShapeHeight(sel);
       saveToLocal();
       render();
     }
   });
 
   shapeTextInput.addEventListener('blur', () => {
-    if (getSelectedElement()) pushHistory();
+    if (getSingleSelected()) pushHistory();
   });
 
   document.getElementById('btnEditShapeText').addEventListener('click', () => {
-    const sel = getSelectedElement();
-    if (sel && isConnectableShape(sel)) openTextEditor(sel);
+    const sel = getSingleSelected();
+    if (sel && !sel.locked && isConnectableShape(sel)) openTextEditor(sel, 'element');
   });
 
   bindSegmentGroup('textAlignGroup', 'align', (val) => {
     state.style.textAlign = val;
-    const sel = getSelectedElement();
-    if (sel && isConnectableShape(sel)) {
-      sel.textAlign = val;
+    const selected = getSelectedElements().filter(el => !el.locked && isConnectableShape(el));
+    if (selected.length > 0) {
+      selected.forEach(el => { el.textAlign = val; });
       pushHistory();
       render();
     }
@@ -2130,44 +2663,60 @@
 
   bindSegmentGroup('fillStyleGroup', 'fill', (val) => {
     state.style.fillStyle = val;
-    const sel = getSelectedElement();
-    if (sel) { sel.fillStyle = val; pushHistory(); render(); }
+    const selected = getSelectedElements().filter(el => !el.locked);
+    if (selected.length > 0) {
+      selected.forEach(el => { el.fillStyle = val; });
+      pushHistory();
+      render();
+    }
   });
 
   bindSegmentGroup('strokeWidthGroup', 'width', (val) => {
     const num = parseFloat(val);
     state.style.strokeWidth = num;
     document.getElementById('strokeValLabel').textContent = num + ' px';
-    const sel = getSelectedElement();
-    if (sel) { sel.strokeWidth = num; pushHistory(); render(); }
+    const selected = getSelectedElements().filter(el => !el.locked);
+    if (selected.length > 0) {
+      selected.forEach(el => { el.strokeWidth = num; });
+      pushHistory();
+      render();
+    }
   });
 
   bindSegmentGroup('strokeDashGroup', 'dash', (val) => {
     state.style.strokeDash = val;
-    const sel = getSelectedElement();
-    if (sel) { sel.strokeDash = val; pushHistory(); render(); }
+    const selected = getSelectedElements().filter(el => !el.locked);
+    if (selected.length > 0) {
+      selected.forEach(el => { el.strokeDash = val; });
+      pushHistory();
+      render();
+    }
   });
 
   bindSegmentGroup('arrowHeadGroup', 'head', (val) => {
     state.style.arrowHead = val;
-    const sel = getSelectedElement();
-    if (sel && sel.type === 'arrow') { sel.arrowHead = val; pushHistory(); render(); }
+    const selected = getSelectedElements().filter(el => !el.locked && el.type === 'arrow');
+    if (selected.length > 0) {
+      selected.forEach(el => { el.arrowHead = val; });
+      pushHistory();
+      render();
+    }
   });
 
   bindSegmentGroup('arrowCurveGroup', 'curve', (val) => {
     state.style.arrowCurve = val;
-    const sel = getSelectedElement();
-    if (sel && sel.type === 'arrow') {
-      sel.arrowCurve = val;
+    const selected = getSelectedElements().filter(el => !el.locked && el.type === 'arrow');
+    if (selected.length > 0) {
+      selected.forEach(el => { el.arrowCurve = val; });
       pushHistory();
       render();
     }
   });
 
   document.getElementById('btnResetBend').addEventListener('click', () => {
-    const sel = getSelectedElement();
-    if (sel && sel.type === 'arrow') {
-      sel.curveOffset = { x: 0, y: 0 };
+    const selected = getSelectedElements().filter(el => !el.locked && el.type === 'arrow');
+    if (selected.length > 0) {
+      selected.forEach(el => { el.curveOffset = { x: 0, y: 0 }; });
       pushHistory();
       render();
     }
@@ -2176,34 +2725,57 @@
   bindSegmentGroup('fontSizeGroup', 'size', (val) => {
     const num = parseInt(val, 10);
     state.style.fontSize = num;
-    const sel = getSelectedElement();
-    if (sel) { sel.fontSize = num; pushHistory(); render(); }
+    const selected = getSelectedElements().filter(el => !el.locked);
+    if (selected.length > 0) {
+      selected.forEach(el => {
+        el.fontSize = num;
+        autoAdjustShapeHeight(el);
+      });
+      pushHistory();
+      render();
+    }
   });
 
   function syncInspectorUI() {
-    const sel = getSelectedElement();
-    const activeColor = sel ? sel.color : state.style.color;
+    const selected = getSelectedElements();
+    const single = selected.length === 1 ? selected[0] : null;
+    const activeColor = single ? single.color : state.style.color;
     document.querySelectorAll('.swatch').forEach(s => {
       s.classList.toggle('active', s.dataset.color.toLowerCase() === activeColor.toLowerCase());
     });
 
-    const isShape = sel && isConnectableShape(sel);
+    // Venn section
+    const vennPair = getActiveIntersectionPair();
+    document.getElementById('vennSection').style.display = vennPair ? 'flex' : 'none';
+    if (vennPair) {
+      const curMode = vennPair.existing ? vennPair.existing.mode : 'none';
+      const curColor = vennPair.existing ? vennPair.existing.color : state.style.color;
+      document.getElementById('vennColorPicker').value = curColor;
+      document.querySelectorAll('#vennModeGroup .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.vmode === curMode);
+      });
+    }
+
+    // Pinned shape text
+    const isShape = single && isConnectableShape(single);
     document.getElementById('shapeTextSection').style.display = isShape ? 'flex' : 'none';
     if (isShape) {
       if (document.activeElement !== shapeTextInput) {
-        shapeTextInput.value = sel.text || '';
+        shapeTextInput.value = single.text || '';
       }
-      const curAlign = sel.textAlign || 'center';
+      shapeTextInput.disabled = !!single.locked;
+      const curAlign = single.textAlign || 'center';
       document.querySelectorAll('#textAlignGroup .seg-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.align === curAlign);
       });
     }
 
-    const isArrow = (sel && sel.type === 'arrow') || (!sel && state.tool === 'arrow');
-    document.getElementById('arrowSection').style.display = isArrow ? 'flex' : 'none';
-    if (sel && sel.type === 'arrow') {
-      const curCurve = sel.arrowCurve || 'smooth';
-      const curHead = sel.arrowHead || 'end';
+    // Arrow controls
+    const hasArrow = selected.some(el => el.type === 'arrow') || (selected.length === 0 && state.tool === 'arrow');
+    document.getElementById('arrowSection').style.display = hasArrow ? 'flex' : 'none';
+    if (single && single.type === 'arrow') {
+      const curCurve = single.arrowCurve || 'smooth';
+      const curHead = single.arrowHead || 'end';
       document.querySelectorAll('#arrowCurveGroup .seg-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.curve === curCurve);
       });
@@ -2212,58 +2784,161 @@
       });
     }
 
-    document.getElementById('selectionActions').style.display = sel ? 'flex' : 'none';
+    // Selection actions, Lock & Group
+    document.getElementById('selectionActions').style.display = selected.length > 0 ? 'flex' : 'none';
+    if (selected.length > 0) {
+      document.getElementById('selectionCountLabel').textContent =
+        selected.length === 1 ? 'Объект (1)' : `Выделено (${selected.length})`;
+
+      const allLocked = selected.every(el => el.locked);
+      const lockBtn = document.getElementById('btnToggleLock');
+      lockBtn.textContent = allLocked ? 'Разблок.' : 'Замок';
+      lockBtn.classList.toggle('active-pill', allLocked);
+
+      const hasGroup = selected.some(el => el.groupId);
+      const canGroup = selected.length >= 2;
+      document.getElementById('groupRow').style.display = (canGroup || hasGroup) ? 'flex' : 'none';
+      document.getElementById('btnGroup').style.display = canGroup ? 'inline-flex' : 'none';
+      document.getElementById('btnUngroup').style.display = hasGroup ? 'inline-flex' : 'none';
+    }
   }
 
-  // --- Selection Operations ---
+  // --- Group, Lock, Clipboard & Selection Operations ---
+  function groupSelected() {
+    if (state.selectedIds.length < 2) return;
+    const gid = 'grp_' + uid();
+    for (const el of getSelectedElements()) {
+      el.groupId = gid;
+    }
+    pushHistory();
+    syncInspectorUI();
+    showToast('Объекты объединены в группу');
+    render();
+  }
+
+  function ungroupSelected() {
+    let changed = false;
+    for (const el of getSelectedElements()) {
+      if (el.groupId) {
+        delete el.groupId;
+        changed = true;
+      }
+    }
+    if (changed) {
+      pushHistory();
+      syncInspectorUI();
+      showToast('Группа расформирована');
+      render();
+    }
+  }
+
+  document.getElementById('btnGroup').addEventListener('click', groupSelected);
+  document.getElementById('btnUngroup').addEventListener('click', ungroupSelected);
+
+  document.getElementById('btnToggleLock').addEventListener('click', () => {
+    const selected = getSelectedElements();
+    if (!selected.length) return;
+    const targetLock = !selected.every(el => el.locked);
+    selected.forEach(el => { el.locked = targetLock; });
+    pushHistory();
+    syncInspectorUI();
+    showToast(targetLock ? 'Объект заблокирован' : 'Блокировка снята');
+    render();
+  });
+
+  function copySelectionToInternalClipboard() {
+    const selected = getSelectedElements();
+    if (!selected.length) return;
+    clipboardElements = JSON.parse(JSON.stringify(selected));
+    showToast(`Скопировано объектов: ${clipboardElements.length}`);
+  }
+
+  function pasteFromInternalClipboard() {
+    if (!clipboardElements.length) return;
+    const gb = getGroupBounds(clipboardElements);
+    const offsetX = lastMouseWorld.x - (gb.x + gb.w / 2);
+    const offsetY = lastMouseWorld.y - (gb.y + gb.h / 2);
+
+    const idMap = new Map();
+    const groupMap = new Map();
+    const clones = JSON.parse(JSON.stringify(clipboardElements));
+
+    for (const c of clones) {
+      const oldId = c.id;
+      c.id = uid();
+      idMap.set(oldId, c.id);
+      c.locked = false;
+      if (c.groupId) {
+        if (!groupMap.has(c.groupId)) groupMap.set(c.groupId, 'grp_' + uid());
+        c.groupId = groupMap.get(c.groupId);
+      }
+    }
+
+    for (const c of clones) {
+      if (c.type === 'pen') {
+        c.points = c.points.map(p => ({ x: p.x + offsetX, y: p.y + offsetY }));
+      } else if (c.type === 'line' || c.type === 'arrow') {
+        c.x += offsetX; c.y += offsetY; c.x2 += offsetX; c.y2 += offsetY;
+        if (c.type === 'arrow') {
+          c.startBinding = (c.startBinding && idMap.has(c.startBinding.elementId))
+            ? { elementId: idMap.get(c.startBinding.elementId), side: c.startBinding.side }
+            : null;
+          c.endBinding = (c.endBinding && idMap.has(c.endBinding.elementId))
+            ? { elementId: idMap.get(c.endBinding.elementId), side: c.endBinding.side }
+            : null;
+        }
+      } else {
+        c.x += offsetX; c.y += offsetY;
+      }
+      state.elements.push(c);
+    }
+
+    state.selectedIds = clones.map(c => c.id);
+    pushHistory();
+    syncInspectorUI();
+    render();
+  }
+
   function deleteSelected() {
-    if (!state.selectedId) return;
-    removeElementAndDetachArrows(state.selectedId);
+    const deletableIds = getSelectedElements().filter(el => !el.locked).map(el => el.id);
+    if (!deletableIds.length) {
+      showToast('Заблокированные объекты нельзя удалить');
+      return;
+    }
+    removeElementsByIds(deletableIds);
     pushHistory();
     syncInspectorUI();
     render();
   }
 
   function duplicateSelected() {
-    const sel = getSelectedElement();
-    if (!sel) return;
-    const copy = JSON.parse(JSON.stringify(sel));
-    copy.id = uid();
-    if (copy.type === 'arrow') {
-      copy.startBinding = null;
-      copy.endBinding = null;
-    }
-    if (copy.type === 'pen') {
-      copy.points = copy.points.map(p => ({ x: p.x + 24, y: p.y + 24 }));
-    } else if (copy.type === 'line' || copy.type === 'arrow') {
-      copy.x += 24; copy.y += 24; copy.x2 += 24; copy.y2 += 24;
-    } else {
-      copy.x += 24; copy.y += 24;
-    }
-    state.elements.push(copy);
-    state.selectedId = copy.id;
-    pushHistory();
-    syncInspectorUI();
-    render();
+    const selected = getSelectedElements();
+    if (!selected.length) return;
+    clipboardElements = JSON.parse(JSON.stringify(selected));
+    const gb = getGroupBounds(clipboardElements);
+    const prevMouse = { ...lastMouseWorld };
+    lastMouseWorld = { x: gb.x + gb.w / 2 + 28, y: gb.y + gb.h / 2 + 28 };
+    pasteFromInternalClipboard();
+    lastMouseWorld = prevMouse;
   }
 
   document.getElementById('btnDeleteSel').addEventListener('click', deleteSelected);
   document.getElementById('btnDuplicate').addEventListener('click', duplicateSelected);
 
   document.getElementById('btnBringFront').addEventListener('click', () => {
-    const idx = state.elements.findIndex(e => e.id === state.selectedId);
-    if (idx === -1 || idx === state.elements.length - 1) return;
-    const [item] = state.elements.splice(idx, 1);
-    state.elements.push(item);
+    const selSet = new Set(state.selectedIds);
+    const rest = state.elements.filter(e => !selSet.has(e.id));
+    const moved = state.elements.filter(e => selSet.has(e.id));
+    state.elements = [...rest, ...moved];
     pushHistory();
     render();
   });
 
   document.getElementById('btnSendBack').addEventListener('click', () => {
-    const idx = state.elements.findIndex(e => e.id === state.selectedId);
-    if (idx <= 0) return;
-    const [item] = state.elements.splice(idx, 1);
-    state.elements.unshift(item);
+    const selSet = new Set(state.selectedIds);
+    const rest = state.elements.filter(e => !selSet.has(e.id));
+    const moved = state.elements.filter(e => selSet.has(e.id));
+    state.elements = [...moved, ...rest];
     pushHistory();
     render();
   });
@@ -2280,42 +2955,21 @@
     if (!state.elements.length) return;
     if (!confirm('Очистить весь холст?')) return;
     state.elements = [];
-    state.selectedId = null;
+    state.intersections = [];
+    state.selectedIds = [];
     pushHistory();
     syncInspectorUI();
     render();
   });
 
-  // --- Export PNG & JSON ---
-  document.getElementById('btnExportPng').addEventListener('click', () => {
-    if (!state.elements.length) return alert('Холст пустой — нечего сохранять.');
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const el of state.elements) {
-      const b = getElementBounds(el);
-      minX = Math.min(minX, b.x);
-      minY = Math.min(minY, b.y);
-      maxX = Math.max(maxX, b.x + b.w);
-      maxY = Math.max(maxY, b.y + b.h);
-    }
+  // --- Render Offscreen PNG Canvas (shared for Download & Clipboard) ---
+  function renderSnapshotCanvas() {
+    if (!state.elements.length) return null;
+    const gb = getGroupBounds(state.elements);
     const pad = 40;
-    const w = Math.ceil(maxX - minX + pad * 2);
-    const h = Math.ceil(maxY - minY + pad * 2);
-
-    const off = document.createElement('canvas');
+    const w = Math.ceil(gb.w + pad * 2);
+    const h = Math.ceil(gb.h + pad * 2);
     const scale = 2;
-    off.width = w * scale;
-    off.height = h * scale;
-    const octx = off.getContext('2d');
-    octx.scale(scale, scale);
-    octx.fillStyle = '#1e1e1e';
-    octx.fillRect(0, 0, w, h);
-
-    const prevCtx = ctx;
-    window._exportCtx = octx;
-    octx.translate(-minX + pad, -minY + pad);
-
-    const savedCam = { ...state.camera };
-    state.camera = { x: -minX + pad, y: -minY + pad, zoom: 1 };
 
     const tempCanvas = document.createElement('canvas');
     tempCanvas.width = w * scale;
@@ -2324,46 +2978,38 @@
     tctx.scale(scale, scale);
     tctx.fillStyle = '#1e1e1e';
     tctx.fillRect(0, 0, w, h);
-    tctx.translate(-minX + pad, -minY + pad);
+    tctx.translate(-gb.x + pad, -gb.y + pad);
 
-    const realCtx = ctx;
-    Object.assign(canvas, {});
-    renderToCustomContext(tctx);
+    renderSceneContent(tctx, false);
+    return tempCanvas;
+  }
 
-    state.camera = savedCam;
-
+  document.getElementById('btnExportPng').addEventListener('click', () => {
+    const snap = renderSnapshotCanvas();
+    if (!snap) return showToast('Холст пустой — нечего сохранять');
     const a = document.createElement('a');
-    a.href = tempCanvas.toDataURL('image/png');
+    a.href = snap.toDataURL('image/png');
     a.download = 'canvas-scheme.png';
     a.click();
   });
 
-  function renderToCustomContext(targetCtx) {
-    const origFill = ctx.fillRect.bind(ctx);
-    const methods = [
-      'save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'quadraticCurveTo',
-      'bezierCurveTo', 'roundRect', 'ellipse', 'closePath', 'fill', 'stroke',
-      'setLineDash', 'fillText', 'measureText', 'rect', 'clip', 'arc'
-    ];
-    const props = ['strokeStyle', 'fillStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign', 'textBaseline', 'shadowColor', 'shadowBlur', 'shadowOffsetY'];
-    const backup = {};
-    for (const p of props) backup[p] = ctx[p];
-    for (const m of methods) {
-      backup[m] = ctx[m];
-      ctx[m] = (...args) => {
-        for (const p of props) targetCtx[p] = ctx[p];
-        return targetCtx[m](...args);
-      };
-    }
-    for (const el of state.elements) {
-      drawElement(el, false);
-    }
-    for (const m of methods) ctx[m] = backup[m];
-    for (const p of props) ctx[p] = backup[p];
-  }
+  document.getElementById('btnCopyPng').addEventListener('click', () => {
+    const snap = renderSnapshotCanvas();
+    if (!snap) return showToast('Холст пустой — нечего копировать');
+    snap.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        showToast('PNG скопирован в буфер (вставляй по Ctrl+V)');
+      } catch (err) {
+        showToast('Браузер ограничил буфер — используй кнопку PNG');
+      }
+    }, 'image/png');
+  });
 
   document.getElementById('btnExportJson').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify({ app: 'Canvas', elements: state.elements }, null, 2)], { type: 'application/json' });
+    const payload = { app: 'Canvas', elements: state.elements, intersections: state.intersections };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'canvas-board.json';
@@ -2379,7 +3025,8 @@
         const data = JSON.parse(reader.result);
         if (data && Array.isArray(data.elements)) {
           state.elements = data.elements;
-          state.selectedId = null;
+          state.intersections = Array.isArray(data.intersections) ? data.intersections : [];
+          state.selectedIds = [];
           pushHistory();
           syncInspectorUI();
           fitToScreen();
