@@ -308,9 +308,6 @@ body {
   stroke: none;
 }
 
-/* Якорь ниже (не трогать): */
-.shape-text-input {
-
 .shape-text-input {
   width: 100%;
   min-height: 52px;
