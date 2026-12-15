@@ -357,19 +357,19 @@ function drawArrowLabelBadge(targetCtx, el, mid) {
   targetCtx.save();
   targetCtx.font = `600 ${size}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
   const lines = String(el.label).split('\n');
-  let maxW = 20;
+  let maxW = 12;
   for (const l of lines) maxW = Math.max(maxW, targetCtx.measureText(l).width);
   const lineH = size * 1.3;
-  const padX = 9;
-  const padY = 5;
-  const bw = maxW + padX * 2;
+  const padX = 10;
+  const padY = 6;
   const bh = lines.length * lineH + padY * 2;
+  const bw = Math.max(bh, maxW + padX * 2);
 
   targetCtx.fillStyle = '#1e1e1e';
   targetCtx.strokeStyle = el.color;
-  targetCtx.lineWidth = 1.4;
+  targetCtx.lineWidth = 1.6;
   targetCtx.beginPath();
-  targetCtx.roundRect(mid.x - bw / 2, mid.y - bh / 2, bw, bh, 6);
+  targetCtx.roundRect(mid.x - bw / 2, mid.y - bh / 2, bw, bh, bh / 2);
   targetCtx.fill();
   targetCtx.stroke();
 
