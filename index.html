@@ -97,15 +97,23 @@
   <!-- Venn / Intersection Fill Section (appears when 2 shapes selected or existing intersection selected) -->
   <div class="insp-section" id="vennSection" style="display:none;">
     <div class="insp-label">
-      <span>Пересечение фигур</span>
-      <input type="color" id="vennColorPicker" value="#0d99ff" title="Цвет зоны пересечения">
+      <span>Заливка пересечения</span>
+      <input type="color" id="vennColorPicker" value="#0d99ff" title="Цвет выбранной зоны">
     </div>
     <div class="seg-row" id="vennModeGroup">
-      <button class="seg-btn active" data-vmode="none" title="Без заливки пересечения">Нет</button>
-      <button class="seg-btn" data-vmode="inner" title="Только пересечение (A ∩ B)">A ∩ B</button>
-      <button class="seg-btn" data-vmode="left" title="Только левая (A \ B)">A \ B</button>
-      <button class="seg-btn" data-vmode="right" title="Только правая (B \ A)">B \ A</button>
-      <button class="seg-btn" data-vmode="xor" title="Кроме центра (A ⊕ B)">A ⊕ B</button>
+      <button class="seg-btn active" data-vmode="none" title="Без заливки">Нет</button>
+      <button class="seg-btn venn-icon-btn" data-vmode="inner" title="Только центр (пересечение)">
+        <svg viewBox="0 0 24 16"><circle cx="9" cy="8" r="5.5"/><circle cx="15" cy="8" r="5.5"/><path d="M12 3.4a5.5 5.5 0 0 1 0 9.2 5.5 5.5 0 0 1 0-9.2z" class="v-fill"/></svg>
+      </button>
+      <button class="seg-btn venn-icon-btn" data-vmode="left" title="Только левая часть">
+        <svg viewBox="0 0 24 16"><path d="M9 2.5a5.5 5.5 0 1 0 3 10.1 5.5 5.5 0 0 1 0-9.2A5.5 5.5 0 0 0 9 2.5z" class="v-fill"/><circle cx="9" cy="8" r="5.5"/><circle cx="15" cy="8" r="5.5"/></svg>
+      </button>
+      <button class="seg-btn venn-icon-btn" data-vmode="right" title="Только правая часть">
+        <svg viewBox="0 0 24 16"><path d="M15 2.5a5.5 5.5 0 0 0-3 .9 5.5 5.5 0 0 1 0 9.2 5.5 5.5 0 1 0 3-10.1z" class="v-fill"/><circle cx="9" cy="8" r="5.5"/><circle cx="15" cy="8" r="5.5"/></svg>
+      </button>
+      <button class="seg-btn venn-icon-btn" data-vmode="xor" title="Все, кроме центра">
+        <svg viewBox="0 0 24 16"><path d="M9 2.5a5.5 5.5 0 1 0 3 10.1 5.5 5.5 0 0 1 0-9.2A5.5 5.5 0 0 0 9 2.5zm6 0a5.5 5.5 0 0 0-3 .9 5.5 5.5 0 0 1 0 9.2 5.5 5.5 0 1 0 3-10.1z" class="v-fill"/><circle cx="9" cy="8" r="5.5"/><circle cx="15" cy="8" r="5.5"/></svg>
+      </button>
     </div>
   </div>
 
